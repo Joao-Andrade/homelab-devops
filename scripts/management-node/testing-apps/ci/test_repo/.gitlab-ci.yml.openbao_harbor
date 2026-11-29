@@ -1,0 +1,105 @@
+# Pipeline that does the following:
+# - reads the Harbor robot secret from OpenBao
+# - builds an image
+# - pushes the image to both Gitlab's registry and Harbor
+
+stages:
+  - secrets
+  - build
+  - push-image
+
+variables:
+  # Image names (without registry, project path or tag)
+  GITLAB_IMAGE_NAME: "$CI_PROJECT_NAME-from-gitlab-runner"
+  HARBOR_IMAGE_NAME: "gitlab-$CI_PROJECT_NAME-from-gitlab-runner"
+
+# Reusable block
+# Needs curl and jq in the job image, and the variables OPENBAO_URL, OPENBAO_ROLE_ID
+# and OPENBAO_SECRET_ID.
+# Use it in a job with:  - !reference [.openbao-login, script]
+.openbao-login:
+  script:
+    - |
+      TOKEN=$(curl -sf --request POST \
+        --data "{\"role_id\": \"$OPENBAO_ROLE_ID\", \"secret_id\": \"$OPENBAO_SECRET_ID\"}" \
+        "$OPENBAO_URL/v1/auth/approle/login" | jq -r '.auth.client_token')
+
+read-openbao-secret:
+  stage: secrets
+  image: alpine/k8s:1.33.10
+  variables:
+    OPENBAO_URL: "http://openbao.openbao.svc.cluster.local:8200"
+    OPENBAO_SECRET: "homelab-secrets/data/Harbor/gitlab-runner-robot"
+  script:
+    # Log in to OpenBao (reusable block above)
+    - !reference [.openbao-login, script]
+
+    # Fetch the secret
+    - |
+      SECRET=$(curl -sf --header "X-Vault-Token: $TOKEN" "$OPENBAO_URL/v1/$OPENBAO_SECRET")
+
+    # Show the username. The password is never printed, only that it was found.
+    - |
+      echo "User: $(echo "$SECRET" | jq -r '.data.data.user')"
+      echo "Password length: $(echo "$SECRET" | jq -r '.data.data.password | length')"
+  rules:
+    - if: $CI_COMMIT_REF_PROTECTED == "true"
+
+build-image:
+  stage: build
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  script:
+    - >
+      /kaniko/executor
+      --context "$CI_PROJECT_DIR"
+      --dockerfile "$CI_PROJECT_DIR/Dockerfile"
+      --destination "app-from-gitlab-runner:$CI_COMMIT_SHORT_SHA"
+      --no-push
+      --tar-path app-from-gitlab-runner.tar
+  artifacts:
+    paths:
+      - app-from-gitlab-runner.tar
+    expire_in: 1 day
+
+push-to-gitlab:
+  stage: push-image
+  image:
+    name: gcr.io/go-containerregistry/crane:debug
+    entrypoint: [""]
+  needs: [build-image]
+  script:
+    - REGISTRY="$CI_REGISTRY:80"
+    - IMAGE="$(echo "$CI_REGISTRY_IMAGE" | sed "s#^$CI_REGISTRY#$REGISTRY#")/$GITLAB_IMAGE_NAME:$CI_COMMIT_SHORT_SHA"
+    - crane auth login "$REGISTRY" --insecure -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD"
+    - crane push --insecure app-from-gitlab-runner.tar "$IMAGE"
+    - echo "Pushed $IMAGE"
+
+push-to-harbor:
+  stage: push-image
+  image: alpine/k8s:1.33.10
+  needs: [build-image]
+  variables:
+    OPENBAO_URL: "http://openbao.openbao.svc.cluster.local:8200"
+    OPENBAO_SECRET: "homelab-secrets/data/Harbor/gitlab-runner-robot"
+    HARBOR_REGISTRY: "harbor.internal:80"
+    HARBOR_PROJECT: "homelab-registry"
+  script:
+    # Install crane
+    - curl -sfL https://github.com/google/go-containerregistry/releases/latest/download/go-containerregistry_Linux_x86_64.tar.gz | tar -xz -C /usr/local/bin crane
+
+    # Get the robot credentials from OpenBao (reusable block above)
+    - !reference [.openbao-login, script]
+    - |
+      SECRET=$(curl -sf --header "X-Vault-Token: $TOKEN" "$OPENBAO_URL/v1/$OPENBAO_SECRET")
+      HARBOR_USER=$(echo "$SECRET" | jq -r '.data.data.user')
+      HARBOR_PASSWORD=$(echo "$SECRET" | jq -r '.data.data.password')
+
+    # App name: repository name + suffix
+    - IMAGE="$HARBOR_REGISTRY/$HARBOR_PROJECT/$HARBOR_IMAGE_NAME:$CI_COMMIT_SHORT_SHA"
+    - crane auth login "$HARBOR_REGISTRY" --insecure -u "$HARBOR_USER" -p "$HARBOR_PASSWORD"
+    - crane push --insecure app-from-gitlab-runner.tar "$IMAGE"
+    - echo "Pushed $IMAGE"
+  rules:
+    - if: $CI_COMMIT_REF_PROTECTED == "true"

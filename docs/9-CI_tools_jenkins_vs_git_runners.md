@@ -32,11 +32,14 @@ There are a few actions needed before deploying the CI tools:
 
  - Preparing the Reverse Proxy LXC (only Jenkins needs it, as the runners have no web UI)
  - Preparing the hosts file
+ - Adding Jenkins kubernetes service url to Gitlab and Gitea allowed urls for webhooks
  - Creating the admin secret for Jenkins
  - Creating Gitea and Gitlab tokens for Jenkins
- - Creating OpenBao approles for each CI tool
  - Creating Harbor robot accounts for each CI tool
+ - Creating OpenBao approles for each CI tool
+ - Placing the tokens and robot accounts on OpenBao
  - Preparing a simple repository on Gitlab and Gitea for CI
+ - Preparing Gitea Action Runner permissions for Gitea Registry
 
 ## Preparing Reverse Proxy LXC so Jenkins is accessible
 
@@ -57,6 +60,34 @@ The computer that will access Jenkins needs the new hostname in its `/etc/hosts`
 
 ```bash
 192.168.1.81 jenkins.internal
+```
+
+## Adding Jenkins kubernetes service url to Gitlab and Gitea allowed urls for webhooks
+
+One thing that both Gitea and Gitlab does not allow is to create a webhook to an internal URL or on the local network. On this case I will use the jenkins service url, which is `http://jenkins.jenkins.svc.cluster.local:8080`. In order for both to allow this to happen, I need to do some configuration on both git servers.
+
+### Configuring Jenkins url on Gitlab
+
+To allow this on Gitlab, I accessed the admin settings on the top right. Then on the side menu, clicked on `Settings`->`Network` and then `Outbound requests`. I added the `jenkins.jenkins.svc.cluster.local` domain to the `Allowed domains for Network requests`.
+
+![Gitlab outbound requests](./images/9-ci-24.png)
+
+### Configuring Jenkins url on Gitea
+
+For Gitea, adding this configuration requires editing Gitea's Helm chart values file. Check the values file on my [homelab repository](https://github.com/Joao-Andrade/homelab-devops/blob/v9/infrastructure/helm-charts/source-control/gitea/values.yaml). The change to the values file is:
+
+```yaml
+gitea:
+  config:
+    security:
+      ALLOWED_HOST_LIST: "external,jenkins.jenkins.svc.cluster.local"
+```
+
+Then from the `management-node`, with the repository cloned, I applied the changes:
+
+```sh
+cd infrastructure/helm-charts-source-control/gitea
+helm upgrade gitea . --kubeconfig ~/.kube/homelab_cluster01 --namespace gitea
 ```
 
 ## Creating the admin secret for Jenkins
@@ -99,9 +130,11 @@ jenkins:
 
 Then when Jenkins is deployed, it will read from that secret.
 
-## Gitea and Gitlab tokens for Jenkins
+## Gitea and Gitlab tokens for Jenkins (Also one for Gitea Runner)
 
 In order for Jenkins to connect to Gitea's and Gitlab's repositories and registries, it needs to have the necessary credentials and permissions to access them. So, I need to create tokens for each one.
+
+Another issue I found was that Gitea registry does not allow the Gitea Runner to push images to the registry by default, so I needed to have a workaround for that. The solution is simple though. I need to create a token to use with the Runner.
 
 To create access tokens on both Gitlab and Gitea, I followed the same approach I did on a previous article about deploying both git servers and [created an access token for each](./5-git_gitlab_vs_gitea.md#getting-gitlab-and-gitea-access-tokens).
 
@@ -110,7 +143,22 @@ I created the following Access tokens:
 | Git server | Access token name | Permissions |
 | --- | --- | --- |
 | Gitea | jenkins-token | Repository -> read and write, Packages -> read and write |
+| Gitea | gitea-runner-token | Packages -> read and write |
 | Gitlab | jenkins-token | Read_repository, write_repository, read_registry, write_registry, api, read_api |
+
+## Harbor robot accounts for each CI tool
+
+In order for each CI tool to access HArbor to either pull or push images, it is necessary to create three Harbor robot accounts, one for Gitlab Runner, one for Gitea Runner and one for Jenkins. To do that, I followed the steps I wrote on the previous article about the registries on how to [create a Harbor robot account](./8-Registry_harbor_vs_git_registries.md#creating-a-robot-account).
+
+I created the robot accounts:
+ - robot$homelab-registry+gitlab-runner
+ - robot$homelab-registry+gitea-runner
+ - robot$homelab-registry+jenkins
+
+Each of them has the permissions:
+ - Artifact -> List and read
+ - Repository -> List, push, pull and read
+ - Tag -> Create and list
 
 ## OpenBao approles for each CI tool
 
@@ -150,19 +198,31 @@ bao read auth/approle/role/gitlab-ci-role/role-id
 bao write -f auth/approle/role/gitlab-ci-role/secret-id
 ```
 
-## Harbor robot accounts for each CI tool
+## Placing the tokens and robot accounts on OpenBao
 
-In order for each CI tool to access HArbor to either pull or push images, it is necessary to create three Harbor robot accounts, one for Gitlab Runner, one for Gitea Runner and one for Jenkins. To do that, I followed the steps I wrote on the previous article about the registries on how to [create a Harbor robot account](./8-Registry_harbor_vs_git_registries.md#creating-a-robot-account).
+Now that I have the tokens and robot accounts, I need to place them on OpenBao so the CI tools can fetch them when needed.
 
-I created the robot accounts:
- - robot$homelab-registry+gitlab-runner
- - robot$homelab-registry+gitea-runner
- - robot$homelab-registry+jenkins
+To do that I will create the following secrets on OpenBao:
 
-Each of them has the permissions:
- - Artifact -> List and read
- - Repository -> List, push, pull and read
- - Tag -> Create and list
+  - Gitea/jenkins-token
+    - token: <token>
+  - Gitea/gitea-runner-token
+    - token: <token>
+  - Gitlab/jenkins-token
+    - token: <token>
+  - Harbor/jenkins-robot
+    - user: <user>
+    - password: <password>
+  - Harbor/gitea-runner-robot
+    - user: <user>
+    - password: <password>
+  - Harbor/gitlab-runner-robot
+    - user: <user>
+    - password: <password>
+
+To create those secrets, on OpenBao, I accessed the previously created secret engine `homelab-secrets` and clicked on the `create-secret` button. Check my [previous article about deploying OpenBao](./7-Secrets_openbao.md#deploying-openbao-on-my-homelab) to check how I created the secret engine and a secret on it.
+
+![OpenBao create secret](images/9-ci-1.png)
 
 ## Preparing a simple repository on Gitlab and Gitea for CI
 
@@ -176,11 +236,11 @@ For both Gitea and gitlab, to create a new repository, clicked on the plus symbo
 
 Gitea new project page:
 
-![Gitea new project page](images/9-ci-1.png)
+![Gitea new project page](images/9-ci-2.png)
 
 Gitlab new project page:
 
-![Gitlab new project page](images/9-ci-2.png)
+![Gitlab new project page](images/9-ci-3.png)
 
 # Deploying the CI tools on my Homelab
 
@@ -210,29 +270,29 @@ kubectl --kubeconfig ~/.kube/homelab_cluster01 get pods -n jenkins
 
 On the browser, accessed Jenkins through the URL `http://jenkins.internal`. To login I used the credentials created by the secret mentioned on the previous section.
 
-![Jenkins login](./images/9-ci-3.png) .
+![Jenkins login](./images/9-ci-4.png)
 
 ### Creating a simple pipeline on Jenkins
  
 To confirm that Jenkins is working, I will create a simple pipeline on Jenkins that uses a pod to execute the pipeline. On Jenkins, to create a new `Pipeline`, clicked on the `New Item` at the top right corner.
 
-![Jenkins new pipeline](./images/9-ci-4.png)
+![Jenkins new pipeline](./images/9-ci-5.png)
 
 Then on the pipeline creation page, selected `Pipeline` as the item type, entered `pipeline_example` as the name and clicked `OK`.
 
-![Jenkins new pipeline page](./images/9-ci-5.png)
+![Jenkins new pipeline page](./images/9-ci-6.png)
 
 On the pipeline configuration page, I left most of the default values, except for the pipeline definition, which I selected one of the templates `Declarative (kubernetes)`. This pipeline, when executed, creates a pod on the cluster and executes the command `hostname`, which outputs to the console the pod name. This way, I make sure Jenkins can start pods on the cluster to execute pipelines.
 
-![Jenkins pipeline configuration page](./images/9-ci-6.png)
+![Jenkins pipeline configuration page](./images/9-ci-7.png)
 
 When the pipeline is created, clicked on the `Build Now` button on the left side panel. After the build started, a new entry appears on the `Build` section to the left side panel.
 
-![Jenkins pipeline run](./images/9-ci-7.png)
+![Jenkins pipeline run](./images/9-ci-8.png)
 
 To check the output, clicked on that entry and then on `Console Output` to see the logs. The logs of the pipeline shows that the pod was created and outputs the hostname, which is the pod name.
 
-![Jenkins pipeline run console output](./images/9-ci-8.png)
+![Jenkins pipeline run console output](./images/9-ci-9.png)
 
 ## GitLab Runner
 
@@ -304,7 +364,7 @@ kubectl --kubeconfig ~/.kube/homelab_cluster01 get pods -n gitlab | grep runner
 
 If it is running, to confirm on Gitlab UI that the runner appears as online on GitLab, I navigated to `Admin` button on the top left and then clicked on `CI/CD` -> `Runners` from the left menu.
 
-![GitLab runner online](./images/9-ci-9.png)
+![GitLab runner online](./images/9-ci-10.png)
 
 ### Creating a simple pipeline on GitLab
 
@@ -327,11 +387,11 @@ main:
 
 When the file is uploaded to the repository, the pipeline starts automatically. To check the pipelines on the repository, I navigated to the `Build -> Pipelines` link on the left menu.
 
-![GitLab pipeline run](./images/9-ci-10.png)
+![GitLab pipeline run](./images/9-ci-11.png)
 
 Then to check the output, clicked on the stages to show all the stages and clicked on the one I wanted to see the details of the job.
 
-![GitLab pipeline run console output](./images/9-ci-11.png)
+![GitLab pipeline run console output](./images/9-ci-12.png)
 
 ## Gitea Runner
 
@@ -349,11 +409,11 @@ The runner registration token is not stored on the values file, so it is not on 
 
 To fetch the token, on Gitea, clicked on the profile icon on the top left corner and clicked on `Site Administration`.
 
-![Gitea site administration button](./images/9-ci-12.png)
+![Gitea site administration button](./images/9-ci-13.png)
 
 Then on the left side menu, clicked on `Actions` -> `Runners`. On the page near the top to the right, should appear a button `Create new runner` if clicked there, should appear the registration token.
 
-![Gitea runners page](./images/9-ci-13.png)
+![Gitea runners page](./images/9-ci-14.png)
 
 Then from a computer with access to the cluster, created the namespace and the Secret:
 
@@ -395,11 +455,11 @@ jobs:
 
 To check the pipeline or workflow status, on the repository page, clicked on the `Actions` tab. There it is possible to see all the workflows and their status.
 
-![Gitea Actions workflow run](./images/9-ci-14.png)
+![Gitea Actions workflow run](./images/9-ci-15.png)
 
 From the list, I clicked on the one I wanted to see the details of the job. From the page, it is possibble to see each stage of the workflow and if clicked on any of them, it is possible to see the console output of the job.
 
-![Gitea Actions workflow run console output](./images/9-ci-15.png)
+![Gitea Actions workflow run console output](./images/9-ci-16.png)
 
 # Comparing the CI tools
 
@@ -423,7 +483,7 @@ This returns the memory and CPU usage by all pods on the cluster. Regarding the 
 
 As it is possible to see, Jenkins consumes way more memory than Gitea Runner or Gitlab Runner, but that is not suprising, as Jenkins is a full application while Gitea Runner and Gitlab Runner are only the runners of each git server. The better comparison with Jenkins would be against both Git runners and git Servers, although that would not be entirely fair as well, because they serve different purposes, while having a part dedicated to running pipelines.
 
-Since I already have the resource consumption of Gitlab and Gitea from the previous article about [Comparing Gitlab vs Gitea](./5-Git_gitlab_vs_gitea.md#resource-consumption-baselines), I can estimate how much resources each Git consumes with it's Runner (I could use the last article where I have the comsumption of each Git server with the registry enabled, but because  it is possible that I use Harbor instead, I cannot take that into account here).
+Since I already have the resource consumption of Gitlab and Gitea from the previous article about [Comparing Gitlab vs Gitea](./5-Git_gitlab_vs_gitea.md#resource-consumption-baselines), I can estimate how much resources each Git consumes with it's Runner (I could use the last article where I have the comsumption of each Git server with the registry enabled, but because it is possible that I use Harbor instead, I need to compare them without the registry enabled).
 
 | Tool | CPU (cores) | Memory (Mi) |
 |----------|-------------|-------------|
@@ -431,7 +491,7 @@ Since I already have the resource consumption of Gitlab and Gitea from the previ
 | Gitlab and Gitlab Runner | 150m | 3108Mi |
 | Jenkins | 2m | 747Mi |
 
-Now the results are a bit different. Gitlab consumes way more resources than Gitea and Jenkins, while Gitea continues to be the most resource-efficient package. But that does not decide anything, I need to compare next how easy it is to create pipelines or workflows, the steps to integrate with the git servers and their registries (for Jenkins), Harbor registry and OpenBao and which tool has the better experience, for my homelab.
+Now the results are a bit different. Gitlab consumes way more resources than Gitea and Jenkins, while Gitea continues to be the most resource-efficient package. But that does not decide anything, next I need to compare how easy it is to create pipelines or workflows, the steps to integrate with the git servers and their registries (for Jenkins), Harbor registry and OpenBao and which tool has the better experience, for my homelab.
 
 ## Simple workflow on each tool
 
@@ -447,23 +507,138 @@ On this section I will explain the steps necessary to integrate each CI tool to 
 
 To facilitate this section, on the [Pre requisites](#pre-requisites) section, I already prepared OpenBao's approles and Harbor's robot accounts for each CI tool as well as Gitlab and Gitea tokens for Jenkins to access their repositories and registries.
 
-### Jenkins integration to other tools
+The next thing needed to do on each CI tool is prepare the credentials to connect to OpenBao so they can fetch the necessary secrets to connect to the registries or the git servers, if necessary. It is also necessary to create an API token on Jenkins to use on Gitea and Gitlab when configuring the webhooks so they can start Jenkins pipelines when a push is made to their repositories.
 
-In order to Jenkins to be able to connect to Harbor, OpenBao and Gitlab's and Gitea's repositories and registries, it needs to have the necessary credentials and permissions to access them. I will describe how to configure each integration.
+### Configuring OpenBao approle credentials on Gitlab CI
 
-#### Jenkins integration to each Git server
+In order to Gitlab to connect to OpenBao, I need to create a secret on Gitlab that contains the necessary credentials to connect to OpenBao. This secret can be either global to every project or group, or specific to a project or group. I will use the previously created repository (check section about [preparing a simple repository for CI](#preparing-a-simple-repository-on-gitlab-and-gitea-for-ci)) and add the secrets specific for that project.
 
+On Gitlab, on the repository page, on the side menu, clicked on `Settings`->`CI/CD`. On the page, on the `project variables`section, clicked on `Add variables` to add two variables, `OPENBAO_APPROLE_ID` and `OPENBAO_SECRET_ID`.
 
+![Gitlab project secrets](./images/9-ci-17.png)
 
+### Configuring OpenBao approle credentials on Gitea CI
 
+Similar to Gitlab, Gitea needs to have the credentials to connect to OpenBao and I will define the secrets at the repository level (check section about [preparing a simple repository for CI](#preparing-a-simple-repository-on-gitlab-and-gitea-for-ci)). To do that, on the repository page, clicked on `Settings` tab. On the page, on the side menu, clicked on `Actions`->`Secrets` section. On the page, clicked on `Add secret` to add two variables, `OPENBAO_APPROLE_ID` and `OPENBAO_SECRET_ID`.
 
+![Gitea actions variables](./images/9-ci-18.png)
 
-### Gitlab Runner integration to other tools
+### Configuring OpenBao approle credentials on Jenkins
 
-### Gitea integration to other tools
+In order for Jenkins to fetch secrets from OpenBao during any pipeline, it is necessary to configure the credentials on Jenkins. To do that, on Jenkins, I clicked on `Manage Jenkins` at the left side panel, then  clicked on `Credentials` under the `Security` sub section.
+
+![Jenkins manage credentials](./images/9-ci-19.png)
+
+On the credentials page, I clicked on `Add Credentials` at the top right corner and selected the `Vault App Role Credential`.
+
+![Jenkins add credentials](./images/9-ci-20.png)
+
+Then filled the Role Id and Secret Id from the secret created earlier on the pre requisites section about [creating OpenBao approles for each CI tool](#openbao-approles-for-each-ci-tool).
+
+![Jenkins credentials creation](./images/9-ci-21.png)
+
+### Configuring Jenkins API token for Gitea and Gitlab webhooks
+
+In order to Gitea and Gitlab to notify Jenkins about new pushes to their repositories, it is necessary to create an API token on Jenkins. To do that, on Jenkins, I clicked on `Manage Jenkins` at the top right corner, then  clicked on `Security`->`Users`.
+
+![Jenkins settings menu](./images/9-ci-22.png)
+
+I could create a new user, that would serve as a service account for each Git server, but for simplicity, I will use the admin user. But if on a company, I would create a user for each purpose and not use the admin account.
+
+On the admin user page, clicked on the `Security` on the side menu. On the page there is the option to add a new token. I created two, `gitea-token` and `gitlab-token`. 
+
+![Jenkins API token](./images/9-ci-23.png)
 
 ## Workflow that builds and pushes images to registry
 
+On this section, I will create a pipeline for each CI tool that will build an image and push to the registry. What each pipeline or workflow will do is:
+
+  - Fetch necessary credentials from OpenBao
+  - Build the image from the respective repository (Gitlab Runner for Gitlab repo, and Gitea Actions Runner for Gitea repo, and Jenkins will have a pipeline for each)
+  - Push the image to respective registry (Gitlab Registry or Gitea Registry) and Harbor registry (Jenkins pushes to all registries)
+
+This is a nice pipeline that should put everything together so far, except for the deploy part, which I will do on a later article, as there are still some subjects I want to explore, namely the code scanning and security side of things.
+
+### Gitlab Runner workflow
+
+Creating a Gitlab pipeline that uses OpenBao, the Gitlab registry and Harbor was not difficult and I felt it was quite straight forward. I just need to create a `.gitlab-ci.yml` file on the root folder of the [repository created on the pre-requisites section](#preparing-a-simple-repository-on-gitlab-and-gitea-for-ci) and added the necessary steps. Check the code on my [Github homelab repository](https://github.com/Joao-Andrade/homelab-devops/blob/v9/scripts/management-node/testing-apps/ci/test_repo/.gitlab-ci.yml.openbao_harbor).
+
+When The pipeline runs on the repository, it is possible to check it's status and jobs on the Gitlab UI on the left side menu under `CI/CD -> Pipelines`.
+
+![Gitlab pipeline](./images/9-ci-22.png)
+
+Then if clicked on the `status` of the pipeline, it is possible to see the jobs and it's status.
+
+![Gitlab jobs](./images/9-ci-23.png)
+
+From there I can click on any job and see the logs.
+
+I also confirmed on Gitlab container registry and Harbor that the image was pushed to both.
+
+![Gitalb CI push image to Gitlab registry](./images/9-ci-24.png)
+
+![Gitalb CI push image to Harbor registry](./images/9-ci-25.png)
+
+On my opinion, creating and checking the status and logs of a pipeline is very straight forward and since it allows to use any image to do a step, it can be very flexible.
+
+### Gitea Actions Runner workflow
+
+Simiar to Gitlab workflow, creating a Gitea actions was not complcated. The difference from Gitlab is that the workflow file lives in the `.gitea/actions` folder in the repository, which means I can separate different workflows on different files, which I think could give some teams more flexibility. For example, if there is a monorepository with different applications on there, there could be a workflow file for each application.
+
+To create a workflow for Gitea Actions, I created a file `.gitea/workflows/ci-openbao-harbor.yaml` on the [repository created on the pre-requisites section](#preparing-a-simple-repository-on-gitlab-and-gitea-for-ci). Check the code on my [Github homelab repository](https://github.com/Joao-Andrade/homelab-devops/blob/v9/scripts/management-node/testing-apps/ci/test_repo/.gitea/workflows/ci-openbao-harbor.yaml).
+
+When the workflow is triggered by pushing a change to the repository, the job runs. On the repository page I can check it's status by clicking on the `Actions` tab.
+
+![Gitea actions](./images/9-ci-26.png)
+
+Then if clicked on the job, I can see the details of the workflow, including all the steps.
+
+![Gitea actions steps](./images/9-ci-27.png)
+
+To see the logs of a step, just clicked on the step.
+
+![Gitea actions steps logs](./images/9-ci-28.png)
+
+Unlike for Gitlab, when the image is pushed, it is associated to the owner, instead of the repository. This means that in order to check if the image was pushed to Gitea, I need to check the user's package page and not the repository's package page, although it is possible to link the image to a repository on the package page.
+
+![Gitea Actions package manually linked](./images/9-ci-29.png)
+
+Personally, I like more the idea of the image being associated to the repository, but I understand the reason behind Gitea's way. For Gitea, a package belongs to an owner, either a user or an organization and that package can have multiple repositories associated with it.
+
+As for Harbor, the image is pushed as expected.
+
+![Gitea Actions push image to Harbor registry](./images/9-ci-30.png)
+
+### Jenkins pipeline
+
+Creating a Jenkins pipeline and making it execute when a push is made to either Gitlab or Gitea requires a bit more configuration, which is expected. The way it works is that Gitlab and Gitea will notify Jenkins to execute the pipeline through a webhook.
+
+I will create two pipelines, one for when Gitea calls a webhook and another for when Gitlab calls a webhook. I could make just one pipeline and make it aware of which git server is calling it with some parameter, but because I want to keep all pipelines or workflows as similar as possible, I cannot have a parameter or different configurations for Jenkins.
+
+Both pipelines will be similar to each other, the only difference is the git server it fetches from and pushes to, and the webhook URL that triggers it.
+
+
+
+
+
+
+When the pipeline runs on the repository, it is possible to check it's status and jobs on the Jenkins UI on the left side menu under `Build History`.
+
+![Jenkins pipeline](./images/9-ci-30.png)
+
+Then if clicked on the `status` of the pipeline, it is possible to see the jobs and it's status.
+
+![Jenkins jobs](./images/9-ci-31.png)
+
+From there I can click on any job and see the logs.
+
+I also confirmed on Gitlab container registry and Harbor that the image was pushed to both.
+
+![Jenkins push image to Gitlab registry](./images/9-ci-32.png)
+
+![Jenkins push image to Harbor registry](./images/9-ci-33.png)
+
+On my opinion, creating and checking the status and logs of a pipeline is very straight forward and since it allows to use any image to do a step, it can be very flexible.
 
 ## Conclusion
 
