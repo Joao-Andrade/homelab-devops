@@ -70,7 +70,7 @@ One thing that both Gitea and Gitlab does not allow is to create a webhook to an
 
 To allow this on Gitlab, I accessed the admin settings on the top right. Then on the side menu, clicked on `Settings`->`Network` and then `Outbound requests`. I added the `jenkins.jenkins.svc.cluster.local` domain to the `Allowed domains for Network requests`.
 
-![Gitlab outbound requests](./images/9-ci-24.png)
+![Gitlab outbound requests](./images/9-ci-1.png)
 
 ### Configuring Jenkins url on Gitea
 
@@ -222,7 +222,7 @@ To do that I will create the following secrets on OpenBao:
 
 To create those secrets, on OpenBao, I accessed the previously created secret engine `homelab-secrets` and clicked on the `create-secret` button. Check my [previous article about deploying OpenBao](./7-Secrets_openbao.md#deploying-openbao-on-my-homelab) to check how I created the secret engine and a secret on it.
 
-![OpenBao create secret](images/9-ci-1.png)
+![OpenBao create secret](images/9-ci-2.png)
 
 ## Preparing a simple repository on Gitlab and Gitea for CI
 
@@ -236,11 +236,11 @@ For both Gitea and gitlab, to create a new repository, clicked on the plus symbo
 
 Gitea new project page:
 
-![Gitea new project page](images/9-ci-2.png)
+![Gitea new project page](images/9-ci-3.png)
 
 Gitlab new project page:
 
-![Gitlab new project page](images/9-ci-3.png)
+![Gitlab new project page](images/9-ci-4.png)
 
 # Deploying the CI tools on my Homelab
 
@@ -270,29 +270,29 @@ kubectl --kubeconfig ~/.kube/homelab_cluster01 get pods -n jenkins
 
 On the browser, accessed Jenkins through the URL `http://jenkins.internal`. To login I used the credentials created by the secret mentioned on the previous section.
 
-![Jenkins login](./images/9-ci-4.png)
+![Jenkins login](./images/9-ci-5.png)
 
 ### Creating a simple pipeline on Jenkins
  
-To confirm that Jenkins is working, I will create a simple pipeline on Jenkins that uses a pod to execute the pipeline. On Jenkins, to create a new `Pipeline`, clicked on the `New Item` at the top right corner.
+To confirm that Jenkins is working, I will create a simple pipeline on Jenkins that uses a pod to execute the pipeline. On Jenkins, to create a new `Pipeline`, clicked on the `New Item` at the top left corner.
 
-![Jenkins new pipeline](./images/9-ci-5.png)
+![Jenkins new pipeline](./images/9-ci-6.png)
 
 Then on the pipeline creation page, selected `Pipeline` as the item type, entered `pipeline_example` as the name and clicked `OK`.
 
-![Jenkins new pipeline page](./images/9-ci-6.png)
+![Jenkins new pipeline page](./images/9-ci-7.png)
 
 On the pipeline configuration page, I left most of the default values, except for the pipeline definition, which I selected one of the templates `Declarative (kubernetes)`. This pipeline, when executed, creates a pod on the cluster and executes the command `hostname`, which outputs to the console the pod name. This way, I make sure Jenkins can start pods on the cluster to execute pipelines.
 
-![Jenkins pipeline configuration page](./images/9-ci-7.png)
+![Jenkins pipeline configuration page](./images/9-ci-8.png)
 
 When the pipeline is created, clicked on the `Build Now` button on the left side panel. After the build started, a new entry appears on the `Build` section to the left side panel.
 
-![Jenkins pipeline run](./images/9-ci-8.png)
+![Jenkins pipeline run](./images/9-ci-9.png)
 
 To check the output, clicked on that entry and then on `Console Output` to see the logs. The logs of the pipeline shows that the pod was created and outputs the hostname, which is the pod name.
 
-![Jenkins pipeline run console output](./images/9-ci-9.png)
+![Jenkins pipeline run console output](./images/9-ci-10.png)
 
 ## GitLab Runner
 
@@ -364,7 +364,7 @@ kubectl --kubeconfig ~/.kube/homelab_cluster01 get pods -n gitlab | grep runner
 
 If it is running, to confirm on Gitlab UI that the runner appears as online on GitLab, I navigated to `Admin` button on the top left and then clicked on `CI/CD` -> `Runners` from the left menu.
 
-![GitLab runner online](./images/9-ci-10.png)
+![GitLab runner online](./images/9-ci-11.png)
 
 ### Creating a simple pipeline on GitLab
 
@@ -387,11 +387,11 @@ main:
 
 When the file is uploaded to the repository, the pipeline starts automatically. To check the pipelines on the repository, I navigated to the `Build -> Pipelines` link on the left menu.
 
-![GitLab pipeline run](./images/9-ci-11.png)
+![GitLab pipeline run](./images/9-ci-12.png)
 
 Then to check the output, clicked on the stages to show all the stages and clicked on the one I wanted to see the details of the job.
 
-![GitLab pipeline run console output](./images/9-ci-12.png)
+![GitLab pipeline run console output](./images/9-ci-13.png)
 
 ## Gitea Runner
 
@@ -409,11 +409,11 @@ The runner registration token is not stored on the values file, so it is not on 
 
 To fetch the token, on Gitea, clicked on the profile icon on the top left corner and clicked on `Site Administration`.
 
-![Gitea site administration button](./images/9-ci-13.png)
+![Gitea site administration button](./images/9-ci-14.png)
 
 Then on the left side menu, clicked on `Actions` -> `Runners`. On the page near the top to the right, should appear a button `Create new runner` if clicked there, should appear the registration token.
 
-![Gitea runners page](./images/9-ci-14.png)
+![Gitea runners page](./images/9-ci-15.png)
 
 Then from a computer with access to the cluster, created the namespace and the Secret:
 
@@ -455,11 +455,11 @@ jobs:
 
 To check the pipeline or workflow status, on the repository page, clicked on the `Actions` tab. There it is possible to see all the workflows and their status.
 
-![Gitea Actions workflow run](./images/9-ci-15.png)
+![Gitea Actions workflow run](./images/9-ci-16.png)
 
 From the list, I clicked on the one I wanted to see the details of the job. From the page, it is possibble to see each stage of the workflow and if clicked on any of them, it is possible to see the console output of the job.
 
-![Gitea Actions workflow run console output](./images/9-ci-16.png)
+![Gitea Actions workflow run console output](./images/9-ci-17.png)
 
 # Comparing the CI tools
 
@@ -515,39 +515,39 @@ In order to Gitlab to connect to OpenBao, I need to create a secret on Gitlab th
 
 On Gitlab, on the repository page, on the side menu, clicked on `Settings`->`CI/CD`. On the page, on the `project variables`section, clicked on `Add variables` to add two variables, `OPENBAO_APPROLE_ID` and `OPENBAO_SECRET_ID`.
 
-![Gitlab project secrets](./images/9-ci-17.png)
+![Gitlab project secrets](./images/9-ci-18.png)
 
 ### Configuring OpenBao approle credentials on Gitea CI
 
 Similar to Gitlab, Gitea needs to have the credentials to connect to OpenBao and I will define the secrets at the repository level (check section about [preparing a simple repository for CI](#preparing-a-simple-repository-on-gitlab-and-gitea-for-ci)). To do that, on the repository page, clicked on `Settings` tab. On the page, on the side menu, clicked on `Actions`->`Secrets` section. On the page, clicked on `Add secret` to add two variables, `OPENBAO_APPROLE_ID` and `OPENBAO_SECRET_ID`.
 
-![Gitea actions variables](./images/9-ci-18.png)
+![Gitea actions variables](./images/9-ci-19.png)
 
 ### Configuring OpenBao approle credentials on Jenkins
 
 In order for Jenkins to fetch secrets from OpenBao during any pipeline, it is necessary to configure the credentials on Jenkins. To do that, on Jenkins, I clicked on `Manage Jenkins` at the left side panel, then  clicked on `Credentials` under the `Security` sub section.
 
-![Jenkins manage credentials](./images/9-ci-19.png)
+![Jenkins manage credentials](./images/9-ci-20.png)
 
 On the credentials page, I clicked on `Add Credentials` at the top right corner and selected the `Vault App Role Credential`.
 
-![Jenkins add credentials](./images/9-ci-20.png)
+![Jenkins add credentials](./images/9-ci-21.png)
 
 Then filled the Role Id and Secret Id from the secret created earlier on the pre requisites section about [creating OpenBao approles for each CI tool](#openbao-approles-for-each-ci-tool).
 
-![Jenkins credentials creation](./images/9-ci-21.png)
+![Jenkins credentials creation](./images/9-ci-22.png)
 
 ### Configuring Jenkins API tokens for Gitea and Gitlab webhooks
 
 In order to Gitea and Gitlab to notify Jenkins about new pushes to their repositories, it is necessary to create an API token on Jenkins. To do that, on Jenkins, I clicked on `Manage Jenkins` at the top right corner, then  clicked on `Security`->`Users`.
 
-![Jenkins settings menu](./images/9-ci-22.png)
+![Jenkins settings menu](./images/9-ci-23.png)
 
 I could create a new user, that would serve as a service account for each Git server, but for simplicity, I will use the admin user. But if on a company, I would create a user for each purpose and not use the admin account.
 
 On the admin user page, clicked on the `Security` on the side menu. On the page there is the option to add a new token. I created two, `gitea-token` and `gitlab-token`. 
 
-![Jenkins API token](./images/9-ci-23.png)
+![Jenkins API token](./images/9-ci-24.png)
 
 ## Workflow that builds and pushes images to registry
 
@@ -565,19 +565,19 @@ Creating a Gitlab pipeline that uses OpenBao, the Gitlab registry and Harbor was
 
 When The pipeline runs on the repository, it is possible to check it's status and jobs on the Gitlab UI on the left side menu under `CI/CD -> Pipelines`.
 
-![Gitlab pipeline](./images/9-ci-22.png)
+![Gitlab pipeline](./images/9-ci-25.png)
 
 Then if clicked on the `status` of the pipeline, it is possible to see the jobs and it's status.
 
-![Gitlab jobs](./images/9-ci-23.png)
+![Gitlab jobs](./images/9-ci-26.png)
 
 From there I can click on any job and see the logs.
 
 I also confirmed on Gitlab container registry and Harbor that the image was pushed to both.
 
-![Gitalb CI push image to Gitlab registry](./images/9-ci-24.png)
+![Gitalb CI push image to Gitlab registry](./images/9-ci-27.png)
 
-![Gitalb CI push image to Harbor registry](./images/9-ci-25.png)
+![Gitalb CI push image to Harbor registry](./images/9-ci-28.png)
 
 On my opinion, creating and checking the status and logs of a pipeline is very straight forward and since it allows to use any image to do a step, it can be very flexible.
 
@@ -589,25 +589,25 @@ To create a workflow for Gitea Actions, I created a file `.gitea/workflows/ci-op
 
 When the workflow is triggered by pushing a change to the repository, the job runs. On the repository page I can check it's status by clicking on the `Actions` tab.
 
-![Gitea actions](./images/9-ci-26.png)
+![Gitea actions](./images/9-ci-29.png)
 
 Then if clicked on the job, I can see the details of the workflow, including all the steps.
 
-![Gitea actions steps](./images/9-ci-27.png)
+![Gitea actions steps](./images/9-ci-30.png)
 
 To see the logs of a step, just clicked on the step.
 
-![Gitea actions steps logs](./images/9-ci-28.png)
+![Gitea actions steps logs](./images/9-ci-31.png)
 
 Unlike for Gitlab, when the image is pushed, it is associated to the owner, instead of the repository. This means that in order to check if the image was pushed to Gitea, I need to check the user's package page and not the repository's package page, although it is possible to link the image to a repository on the package page.
 
-![Gitea Actions package manually linked](./images/9-ci-29.png)
+![Gitea Actions package manually linked](./images/9-ci-32.png)
 
 Personally, I like more the idea of the image being associated to the repository, but I understand the reason behind Gitea's way. For Gitea, a package belongs to an owner, either a user or an organization and that package can have multiple repositories associated with it.
 
 As for Harbor, the image is pushed as expected.
 
-![Gitea Actions push image to Harbor registry](./images/9-ci-30.png)
+![Gitea Actions push image to Harbor registry](./images/9-ci-33.png)
 
 ### Jenkins pipeline
 
@@ -619,11 +619,11 @@ Both pipelines will be similar to each other, the only difference is the git ser
 
 To create the pipeline, on Jenkins, I did a similar approach as I did when [Creating a simple pipeline on Jenkins](#creating-a-simple-pipeline-on-jenkins), but this time I used the content of the Jenkinsfiles mentioned above. I also added the Trigger option to trigger builds remotely.
 
-![Pipeline triggers](./images/9-ci-31.png)
+![Pipeline triggers](./images/9-ci-34.png)
 
 When created both pipelines, they should appear on the Jenkins main page.
 
-![Jenkins main page](./images/9-ci-32.png)
+![Jenkins main page](./images/9-ci-35.png)
 
 Now in order to be executed when there is a push on either Gitlab or Gitea repository, it is necessary to define a webhook on each git server to point to the Jenkins pipeline trigger URL.
 
@@ -641,17 +641,17 @@ To add a webhook to Gitea's repository, on the repository settings, clicked on t
 
 For the configuration of the webhook, I defined the `target URL` as `http://jenkins.jenkins.svc.cluster.local:8080/job/gitea_exammple_pipeline/build`, gave a `webhook name` for the pipeline, added an `Authorization Header` with the content `Basic <user:token as base64>` (Check previous sub section for the command to convert to base64), and selected the `Trigger On` to be on `Push Events`.
 
-![Gitea webhook](./images/9-ci-33.png)
+![Gitea webhook](./images/9-ci-36.png)
 
 Now when a push is done to the repository, the Jenkins pipeline should start.
 
-![Gitea webhook execution on Jenkins](./images/9-ci-34.png)
+![Gitea webhook execution on Jenkins](./images/9-ci-37.png)
 
 I can check the logs and status of the job by clicking on it and on Gitea registry and Harbor, I can see the images there.
 
-![Gitea push image to Gitea registry](./images/9-ci-35.png)
+![Gitea push image to Gitea registry](./images/9-ci-38.png)
 
-![Gitea push image to Harbor registry](./images/9-ci-36.png)
+![Gitea push image to Harbor registry](./images/9-ci-39.png)
 
 #### Gitlab webhook
 
@@ -659,19 +659,19 @@ To add a webhook to Gitlab's repository, on the repository side menu, clicked on
 
 For the configuration of the webhook, I defined the `Name` and `Description`, the `URL` as `http://jenkins.jenkins.svc.cluster.local:8080/job/gitlab_example_pipeline/build` and `Trigger` on `push events` for all branches. I also added a `Custom Header` with the `Header name` as `Authorization` and the `Header value` as `Basic <user:token as base64>` (Check previous sub section for the command to convert to base64). Then disabled the `SSL verification` and clicked on `Add webhook`.
 
-![Gitlab webhook](./images/9-ci-37.png)
+![Gitlab webhook](./images/9-ci-40.png)
 
-![Gitlab webhook second image](./images/9-ci-38.png)
+![Gitlab webhook second image](./images/9-ci-41.png)
 
 Now when a push is done to the repository, the Jenkins pipeline should start.
 
-![Gitlab webhook execution on Jenkins](./images/9-ci-39.png)
+![Gitlab webhook execution on Jenkins](./images/9-ci-42.png)
 
 I can check the logs and status of the job by clicking on it and on Gitlab registry and Harbor, I can see the images there.
 
-![Gitlab push image to Gitlab registry](./images/9-ci-40.png)
+![Gitlab push image to Gitlab registry](./images/9-ci-43.png)
 
-![Gitlab push image to Harbor registry](./images/9-ci-41.png)
+![Gitlab push image to Harbor registry](./images/9-ci-44.png)
 
 ## Conclusion
 
