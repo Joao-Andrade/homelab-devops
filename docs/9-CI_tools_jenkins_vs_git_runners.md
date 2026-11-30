@@ -481,7 +481,7 @@ This returns the memory and CPU usage by all pods on the cluster. Regarding the 
 | Gitlab Runner | gitlab-gitlab-runner-xxxx-xxxx | 9m | 25Mi |
 | Jenkins | jenkins-0 | 2m | 747Mi |
 
-As it is possible to see, Jenkins consumes way more memory than Gitea Runner or Gitlab Runner, but that is not suprising, as Jenkins is a full application while Gitea Runner and Gitlab Runner are only the runners of each git server. The better comparison with Jenkins would be against both Git runners and git Servers, although that would not be entirely fair as well, because they serve different purposes, while having a part dedicated to running pipelines.
+As it is possible to see, Jenkins consumes way more memory than Gitea Runner or Gitlab Runner, but that is not suprising, as Jenkins is a full application while Gitea Runner and Gitlab Runner are only the runners of each git server. As for each Git runner, I am suprised that Gitea Runner consumes more memory than Gitlab Runner. The better comparison with Jenkins would be against both Git runners and git Servers, although that would not be entirely fair as well, because they serve different purposes, while having a part dedicated to running pipelines.
 
 Since I already have the resource consumption of Gitlab and Gitea from the previous article about [Comparing Gitlab vs Gitea](./5-Git_gitlab_vs_gitea.md#resource-consumption-baselines), I can estimate how much resources each Git consumes with it's Runner (I could use the last article where I have the comsumption of each Git server with the registry enabled, but because it is possible that I use Harbor instead, I need to compare them without the registry enabled).
 
@@ -537,7 +537,7 @@ Then filled the Role Id and Secret Id from the secret created earlier on the pre
 
 ![Jenkins credentials creation](./images/9-ci-21.png)
 
-### Configuring Jenkins API token for Gitea and Gitlab webhooks
+### Configuring Jenkins API tokens for Gitea and Gitlab webhooks
 
 In order to Gitea and Gitlab to notify Jenkins about new pushes to their repositories, it is necessary to create an API token on Jenkins. To do that, on Jenkins, I clicked on `Manage Jenkins` at the top right corner, then  clicked on `Security`->`Users`.
 
@@ -615,83 +615,136 @@ Creating a Jenkins pipeline and making it execute when a push is made to either 
 
 I will create two pipelines, one for when Gitea calls a webhook and another for when Gitlab calls a webhook. I could make just one pipeline and make it aware of which git server is calling it with some parameter, but because I want to keep all pipelines or workflows as similar as possible, I cannot have a parameter or different configurations for Jenkins.
 
-Both pipelines will be similar to each other, the only difference is the git server it fetches from and pushes to, and the webhook URL that triggers it.
+Both pipelines will be similar to each other, the only difference is the git server it fetches from and pushes to, and the webhook URL that triggers it. Both Jenkinsfile can be checked on my homelab repository, [Gitea's Jenkinsfile](https://github.com/Joao-Andrade/homelab-devops/blob/v9/scripts/management-node/testing-apps/ci/test_repo/Jenkinsfile.gitea_openbao_harbor) and [Gitlab's Jenkinsfile](https://github.com/Joao-Andrade/homelab-devops/blob/v9/scripts/management-node/testing-apps/ci/test_repo/Jenkinsfile.gitlab_openbao_harbor).
 
+To create the pipeline, on Jenkins, I did a similar approach as I did when [Creating a simple pipeline on Jenkins](#creating-a-simple-pipeline-on-jenkins), but this time I used the content of the Jenkinsfiles mentioned above. I also added the Trigger option to trigger builds remotely.
 
+![Pipeline triggers](./images/9-ci-31.png)
 
+When created both pipelines, they should appear on the Jenkins main page.
 
+![Jenkins main page](./images/9-ci-32.png)
 
+Now in order to be executed when there is a push on either Gitlab or Gitea repository, it is necessary to define a webhook on each git server to point to the Jenkins pipeline trigger URL.
 
-When the pipeline runs on the repository, it is possible to check it's status and jobs on the Jenkins UI on the left side menu under `Build History`.
+Note that on the pre-requisites section, I already prepared both [Git servers to allow the webhook to reach Jenkins through the internal URL](#adding-jenkins-kubernetes-service-url-to-gitlab-and-gitea-allowed-urls-for-webhooks) and on the integrations section I also created the [Jenkins api tokens](#configuring-jenkins-api-tokens-for-gitea-and-gitlab-webhooks) to be used by the webhooks.
 
-![Jenkins pipeline](./images/9-ci-30.png)
+For the tokens, both Gitlab and Gitea require them to be encoded in Base64 with the username. For example, on MacOS to do this I did the following command:
 
-Then if clicked on the `status` of the pipeline, it is possible to see the jobs and it's status.
+```sh
+printf 'admin:11ebthetokence5b' | base64
+```
 
-![Jenkins jobs](./images/9-ci-31.png)
+#### Gitea webhook
 
-From there I can click on any job and see the logs.
+To add a webhook to Gitea's repository, on the repository settings, clicked on the `Webhooks` on the left side menu and clicked on `Add Webhook` and selected the `Gitea` option.
 
-I also confirmed on Gitlab container registry and Harbor that the image was pushed to both.
+For the configuration of the webhook, I defined the `target URL` as `http://jenkins.jenkins.svc.cluster.local:8080/job/gitea_exammple_pipeline/build`, gave a `webhook name` for the pipeline, added an `Authorization Header` with the content `Basic <user:token as base64>` (Check previous sub section for the command to convert to base64), and selected the `Trigger On` to be on `Push Events`.
 
-![Jenkins push image to Gitlab registry](./images/9-ci-32.png)
+![Gitea webhook](./images/9-ci-33.png)
 
-![Jenkins push image to Harbor registry](./images/9-ci-33.png)
+Now when a push is done to the repository, the Jenkins pipeline should start.
 
-On my opinion, creating and checking the status and logs of a pipeline is very straight forward and since it allows to use any image to do a step, it can be very flexible.
+![Gitea webhook execution on Jenkins](./images/9-ci-34.png)
+
+I can check the logs and status of the job by clicking on it and on Gitea registry and Harbor, I can see the images there.
+
+![Gitea push image to Gitea registry](./images/9-ci-35.png)
+
+![Gitea push image to Harbor registry](./images/9-ci-36.png)
+
+#### Gitlab webhook
+
+To add a webhook to Gitlab's repository, on the repository side menu, clicked on `Settings`->`Webhooks`. On the page, clicked the `Add new webhook` button.
+
+For the configuration of the webhook, I defined the `Name` and `Description`, the `URL` as `http://jenkins.jenkins.svc.cluster.local:8080/job/gitlab_example_pipeline/build` and `Trigger` on `push events` for all branches. I also added a `Custom Header` with the `Header name` as `Authorization` and the `Header value` as `Basic <user:token as base64>` (Check previous sub section for the command to convert to base64). Then disabled the `SSL verification` and clicked on `Add webhook`.
+
+![Gitlab webhook](./images/9-ci-37.png)
+
+![Gitlab webhook second image](./images/9-ci-38.png)
+
+Now when a push is done to the repository, the Jenkins pipeline should start.
+
+![Gitlab webhook execution on Jenkins](./images/9-ci-39.png)
+
+I can check the logs and status of the job by clicking on it and on Gitlab registry and Harbor, I can see the images there.
+
+![Gitlab push image to Gitlab registry](./images/9-ci-40.png)
+
+![Gitlab push image to Harbor registry](./images/9-ci-41.png)
 
 ## Conclusion
 
-> **TODO (me):** my conclusion. Some points to cover, based on what the comparison shows:
->
-> - Jenkins is independent of the git server, so it keeps working whichever git server I choose, and it has the most plugins, but it is a separate application to deploy, secure and keep updated, and it is the heaviest.
-> - The GitLab Runner and the Gitea Actions runner are very light, as they only run jobs, and the pipeline lives with the code, but they tie the CI to that git server.
-> - What I would pick for the homelab, and whether the choice depends on the git server and registry decision from the next article.
+Overall I think all of the CI tools are very capable for what I intend to do. The advantage of choosing the Git CI tool over Jenkins is that it integrates nicely with the git server and does not need to have extra configurations or users or tokens to make it work with the repositories. On the other hand, Jenkins allows to separate the CI tool from the git server, which means if I decide afterwards to use another git server or another application, I can do so without impacting the CI tool.
+
+Regarding integrating each CI tool with the other services:
+
+ - I found that Gitlab Runners are the easiest one to configure as everything related to Gitlab works outside the box, and even for Harbor and OpenBao, setting up the tokens and using them is straightfoward.
+ - Gitea Actions runner on the other hand, doesn't work straight out of the box with Gitea registry and needed to set up a Gitea token with the permissions to do so.
+ - Jenkins requires setting up some tokens on every other tool, including the git servers, which is expected, and it is relatively easy to set up and make the pipelines work as intended.
+
+ As of reource consumption, as I verified on the previous section [about resource consumption of eachh CI tool](#resource-consumption), the package of Gitlab and Gitlab runner consumes more resources than the other options. If I use Gitlab and Jenkins, it consumes even more and I think it is too heavy for my homelab, so I think I will not use that combination. I will decide on the next article between Gitlab with Gitlab Runner, Gitea with Gitea Runner or Jenkins with Gitea.
+
+ As of personal preference while doing this article:
+  
+  - Although it is just the initial configuration for Gitea Runner, I don't like that I need to create a token to use the Gitea registry, even if I understand that it creates an additional security layer, which in a company environment it would be actually good.
+  - Without any other Jenkins plugins, I feel that checking each step and the logs is much more intuitive on both Gitlab and Gitea. I can visually see all the stages and the logs of just the step that I want, as with Jenkins, I need to read through the logs to see which step the log refers to. I know there are plugins that improves this like the Blue Ocean plugin or the Pipeline Stage View plugin, but I am comparing the tools without any additional plugins that are not required to make it work with the current tools on my homelab.
+  - I feel Gitlab runner is the CI tool that I was able to make it work quicker with the least amount of configuration.
+  - I liked how each pipeline or workflow is built. All of them have clean steps and rules and are easy to read.
 
 I will not make the final decision in this article, because it depends on the combination of git server, registry and CI tool. That is what the next article is about.
 
 # Cleaning up the CI tools
 
-The steps are similar for Jenkins and the Gitea Actions runner, which are deployed via ArgoCD: first remove the folder from the repository and wait for ArgoCD to sync. The stateless chart (Gitea runner) is fully removed by ArgoCD, except the namespace and the Secret I created by hand, but Jenkins is stateful, so ArgoCD removes the application but leaves the resources on the cluster, and they need to be removed by hand. The GitLab Runner is part of the GitLab release instead, so it is removed through Helm.
+To clean up the cluster from each CI tool, the procedure is straight forward, but varies between them. Jenkins and Gitea runners are deployed via ArgoCD and Gitlab runner is a parameter on the Gitlab helm char values. Next I will explian the steps to clean each one of them.
 
 ## Cleaning Jenkins
 
-From the `management-node`, with the repository cloned:
+Since it was deployed with ArgoCD, the first step is remove the folder from the repository and wait for ArgoCD to sync. As it is a stateful application, the resources stay on the cluster and need to be removed by hand. From the `management-node`:
 
 ```bash
 # Check what is left
 kubectl --kubeconfig ~/.kube/homelab_cluster01 -n jenkins get all,secrets,pvc,configMaps
-
-# Check resources not in the namespace:
 kubectl get clusterrole,clusterrolebinding --kubeconfig ~/.kube/homelab_cluster01 | grep -i jenkins
+
+# Remove everything in the namespace, including the Jenkins home (all jobs and history)
+kubectl --kubeconfig ~/.kube/homelab_cluster01 delete namespace jenkins
 ```
 
-Delete every resource the previous commands show that belongs to Jenkins. After that, remove the namespace, which also removes the Jenkins home volume and the admin Secret:
+## Cleaning Gitea Actions runner
+
+Gitlab runner, like Jenkins, it was deployed via ArgoCD, but now it is a stateless application, which means it should be completely removed when removing the folder from the repository. But regardless of that, it is always a good practice to check what is left on the cluster and remove it. From the `management-node`:
 
 ```bash
-kubectl --kubeconfig ~/.kube/homelab_cluster01 delete namespace jenkins
+# Check what is left
+kubectl --kubeconfig ~/.kube/homelab_cluster01 get all,secrets,pvc,configMaps -n gitea-runner
+
+# Remove everything in the namespace
+kubectl --kubeconfig ~/.kube/homelab_cluster01 delete namespace gitea-runner
 ```
 
 ## Cleaning GitLab Runner
 
-The runner is part of the GitLab release, so to remove only the runner set `gitlab-runner.install` back to `false` in the GitLab values file and upgrade:
+The runner is part of the GitLab Helm chart, so to remove it is only necessary to set on the values file, which is located on `infrastructure/helm-charts/source-control/gitlab/values.yaml` of my [Homelab repository](https://github.com/Joao-Andrade/homelab-devops/tree/v9/infrastructure/helm-charts/source-control/gitlab/values.yaml), the following:
+
+```yaml
+gitlab:
+  .
+  .
+  .
+  gitlab-runner:
+    install: false
+```
+
+Then, run the upgrade command from the `management-node`:
 
 ```bash
+cd infrastructure/helm-charts/source-control/gitlab
 helm upgrade gitlab . --kubeconfig ~/.kube/homelab_cluster01 --namespace gitlab
+
+# Confirm there is no runner pod
+kubectl --kubeconfig ~/.kube/homelab_cluster01 -n gitlab get pods
 ```
-
-It is removed together with GitLab when GitLab is cleaned (check [Cleaning Gitlab](./5-Git_gitlab_vs_gitea.md)).
-
-Then, on GitLab go to `Admin Area` -> `CI/CD` -> `Runners` and delete the runner, so it does not stay registered. If the `.gitlab-ci.yml` file is not needed anymore, remove it from the repository.
-
-## Cleaning Gitea Actions runner
-
-```bash
-kubectl --kubeconfig ~/.kube/homelab_cluster01 -n gitea-runner get all,secrets,pvc,configMaps
-kubectl --kubeconfig ~/.kube/homelab_cluster01 delete namespace gitea-runner
-```
-
-Then, on Gitea go to `Site Administration` -> `Actions` -> `Runners` and delete the runner. If the workflow file is not needed anymore, remove it from the repository. Gitea can keep Actions enabled, as it has no cost when there are no runners.
 
 # Next steps
 

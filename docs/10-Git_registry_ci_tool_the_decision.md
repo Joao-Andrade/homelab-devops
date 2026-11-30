@@ -1,5 +1,8 @@
 # Introduction
 
+On this article I will ponder about all the tools I've been using on the past articles, my personal experience with them and decide which tools I will use from now on. Up to this point, the tools that are not optional are OpenBao and ArgoCD. As of which Git server, Registry tool and CI tool to use, I will make a decision about which I will use on my homelab on this article.
+
+
 ## Why an image registry
 
 ## What I will compare in this article
