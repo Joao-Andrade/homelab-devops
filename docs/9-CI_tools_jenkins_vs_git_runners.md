@@ -230,9 +230,9 @@ In order to actually experiment and check which CI tool is better for my homelab
 
 I will create the same repository on both Gitea and Gitlab, because I will only use Gitea Actions with Gitea and Gitlab Runners with Gitlab. Jenkins will work with both repos.
 
-The repository will contain the files I have on a sub folder of my [homelab repository](https://github.com/Joao-Andrade/homelab-devops/tree/v9/scripts/management-node/testing-apps/ci/test-repo) under the path `scripts/management-node/testing-apps/ci/test-repo`. So I just created a repository on both Gitea and Gitlab and copied the contents of the folder.
+The repository will contain the files I have on a sub folder of my [homelab repository](https://github.com/Joao-Andrade/homelab-devops/tree/v9/scripts/management-node/testing-apps/ci/test_repo) under the path `scripts/management-node/testing-apps/ci/test_repo`. So I just created a repository on both Gitea and Gitlab and copied the contents of the folder.
 
-For both Gitea and gitlab, to create a new repository, clicked on the plus symbol and selected new repository. Then entered the project name and description and clicked create repository. For my comparison, the repository has the same name on both git servers, `pipeline-example`.
+For both Gitea and gitlab, to create a new repository, clicked on the plus symbol and selected new repository. Then entered the project name and description and clicked create repository. For my comparison, the repository has the same name on both git servers, `pipeline_example`.
 
 Gitea new project page:
 
@@ -583,7 +583,7 @@ On my opinion, creating and checking the status and logs of a pipeline is very s
 
 ### Gitea Actions Runner workflow
 
-Simiar to Gitlab workflow, creating a Gitea actions was not complcated. The difference from Gitlab is that the workflow file lives in the `.gitea/actions` folder in the repository, which means I can separate different workflows on different files, which I think could give some teams more flexibility. For example, if there is a monorepository with different applications on there, there could be a workflow file for each application.
+Simiar to Gitlab workflow, creating a Gitea actions was not complcated. The difference from Gitlab is that the workflow file lives in the `.gitea/workflows` folder in the repository, which means I can separate different workflows on different files, which I think could give some teams more flexibility. For example, if there is a monorepository with different applications on there, there could be a workflow file for each application.
 
 To create a workflow for Gitea Actions, I created a file `.gitea/workflows/ci-openbao-harbor.yaml` on the [repository created on the pre-requisites section](#preparing-a-simple-repository-on-gitlab-and-gitea-for-ci). Check the code on my [Github homelab repository](https://github.com/Joao-Andrade/homelab-devops/blob/v9/scripts/management-node/testing-apps/ci/test_repo/.gitea/workflows/ci-openbao-harbor.yaml).
 
@@ -639,7 +639,7 @@ printf 'admin:11ebthetokence5b' | base64
 
 To add a webhook to Gitea's repository, on the repository settings, clicked on the `Webhooks` on the left side menu and clicked on `Add Webhook` and selected the `Gitea` option.
 
-For the configuration of the webhook, I defined the `target URL` as `http://jenkins.jenkins.svc.cluster.local:8080/job/gitea_exammple_pipeline/build`, gave a `webhook name` for the pipeline, added an `Authorization Header` with the content `Basic <user:token as base64>` (Check previous sub section for the command to convert to base64), and selected the `Trigger On` to be on `Push Events`.
+For the configuration of the webhook, I defined the `target URL` as `http://jenkins.jenkins.svc.cluster.local:8080/job/gitea_exammple_pipeline/build`, gave a `webhook name` for the pipeline (I gave the name `jenkkins-pipeline`), added an `Authorization Header` with the content `Basic <user:token as base64>` (Check previous sub section for the command to convert to base64), and selected the `Trigger On` to be on `Push Events`.
 
 ![Gitea webhook](./images/9-ci-36.png)
 
@@ -657,7 +657,7 @@ I can check the logs and status of the job by clicking on it and on Gitea regist
 
 To add a webhook to Gitlab's repository, on the repository side menu, clicked on `Settings`->`Webhooks`. On the page, clicked the `Add new webhook` button.
 
-For the configuration of the webhook, I defined the `Name` and `Description`, the `URL` as `http://jenkins.jenkins.svc.cluster.local:8080/job/gitlab_example_pipeline/build` and `Trigger` on `push events` for all branches. I also added a `Custom Header` with the `Header name` as `Authorization` and the `Header value` as `Basic <user:token as base64>` (Check previous sub section for the command to convert to base64). Then disabled the `SSL verification` and clicked on `Add webhook`.
+For the configuration of the webhook, I defined the `Name` (I game the name `jenkins-pipeline`) and `Description`, the `URL` as `http://jenkins.jenkins.svc.cluster.local:8080/job/gitlab_example_pipeline/build` and `Trigger` on `push events` for all branches. I also added a `Custom Header` with the `Header name` as `Authorization` and the `Header value` as `Basic <user:token as base64>` (Check previous sub section for the command to convert to base64). Then disabled the `SSL verification` and clicked on `Add webhook`.
 
 ![Gitlab webhook](./images/9-ci-40.png)
 
