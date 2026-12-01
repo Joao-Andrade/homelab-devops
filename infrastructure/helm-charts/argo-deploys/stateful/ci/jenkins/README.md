@@ -6,13 +6,13 @@ All the toggles live in [`values.yaml`](./values.yaml).
 
 ## Admin credentials
 
-A fixed password is needed because if not set, Jenkins generates a new one everytime it starts and then ArgoCD checks it as a diff. Also from a user perspective, it is not ideal to have the admin password change ocasionally.
+A fixed password is needed because if not set, Jenkins generates a new one every time it starts and then ArgoCD checks it as a diff. Also from a user perspective, it is not ideal to have the admin password change occasionally.
 
-Two ways to fix a password for Jenkins are to hardcode the values on the values file or manually create a secret.
+Two ways to set a fixed password for Jenkins are to hardcode the values on the values file or manually create a secret.
 
 ### Hardcoded on values file
 
-Another option is that the admin user and password are defined in [`values.yaml`](./values.yaml) under `jenkins.controller.admin`, and the chart creates the Secret itself (`createSecret: true`). Set the password there before deploying (the file has a placeholder). **Important** this stores the password in git.
+One option is that the admin user and password are defined in [`values.yaml`](./values.yaml) under `jenkins.controller.admin`, and the chart creates the Secret itself (`createSecret: true`). Set the password there before deploying (the file has a placeholder). **Important** this stores the password in git.
 
 ```bash
 createSecret: true
@@ -42,7 +42,7 @@ userKey: jenkins-admin-user
 passwordKey: jenkins-admin-password
 ```
 
-This second option is the better approach, as there is no error in storing credentials on git.
+This second option is the better approach, as the credentials are not stored on git.
 
 # Deploy
 
@@ -65,13 +65,11 @@ helm install jenkins . --kubeconfig ~/.kube/homelab_cluster01 --namespace jenkin
 
 The setup is kept in [`values.yaml`](./values.yaml) (Configuration as Code), so it is in git instead of UI clicks. What each part does, and what is still manual:
 
-1. **Security.** The chart's defaults already disable anonymous access and sign-up, and legacy API tokens. `disableRememberMe` is also on. Nothing to do.
-2. **Kubernetes agents.** The `kubernetes` cloud is created by the chart. `agent.containerCap` limits it to 3 agent pods at once. Check it with the test job `kubernetes-agent-test` (Build Now): an agent pod is created, prints a line, and is removed.
-3. **Credentials.** A commented block creates the git and Harbor credentials from a Secret that you create once (steps in `values.yaml`). They never go into this file.
-4. **Git integration.** The `gitea`, `gitlab-plugin` and `job-dsl` plugins are installed. A commented multibranch job example is in `values.yaml`. The webhooks are added in Gitea/GitLab (pointing to `http://jenkins.internal/`).
-5. **Building images.** There is no Docker daemon in the agent pods. A commented Buildah pod template is in `values.yaml` and is **unverified**: it may need changes on this cluster.
-6. **Reproducible plugins.** The default plugins are pinned. The added ones are not: after the first start, pin them to the installed versions (Manage Jenkins > Plugins).
-7. **Data.** Configuration is in git through Configuration as Code, and jobs should be `Jenkinsfile`s in git. The Jenkins home volume is not backed up, so only build history is lost if it is.
+1. **Security.** The chart's defaults already disable anonymous access and sign-up. Nothing to do.
+2. **Kubernetes agents.** The `kubernetes` cloud is created by the chart. The controller has no executors, so each build runs in an agent pod that is removed afterwards. `agent.containerCap` limits it to 2 agent pods at once, and `garbageCollection` removes agent pods that were left behind.
+3. **Plugins.** Only `hashicorp-vault-plugin` is added to the chart defaults, to read secrets from OpenBao in the pipelines. The added plugins are not pinned: after the first start, pin them to the installed versions (Manage Jenkins > Plugins).
+4. **Credentials and jobs.** These are created manually on the UI (OpenBao AppRole credential, git credentials, pipeline jobs and webhooks pointing to `http://jenkins.internal/`). See the article [9 - CI tools: Jenkins vs git runners](../../../../../../docs/9-CI_tools_jenkins_vs_git_runners.md).
+5. **Data.** The Jenkins home is on a persistent volume (`8Gi`) that is not backed up. Jobs should be `Jenkinsfile`s in git, so only the build history is lost if the volume is.
 
 # Using it
 

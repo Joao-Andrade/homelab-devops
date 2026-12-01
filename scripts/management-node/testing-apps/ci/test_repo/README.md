@@ -13,7 +13,7 @@ this folder.
 | File | What it is |
 |---|---|
 | `app.py`, `Dockerfile`, `.dockerignore` | The application and its image |
-| `Jenkinsfile.simple`, `.gitlab-ci.yml.simple`, `.gitea/workflows/ci-simple.yaml` | Simple pipelines: run `hostname` in a container |
+| `.gitlab-ci.yml.simple`, `.gitea/workflows/ci-simple.yaml` | Simple pipelines: run `hostname` in a container (for Jenkins, the article uses the `Declarative (kubernetes)` template) |
 | `.gitlab-ci.yml.openbao_harbor`, `.gitea/workflows/ci-openbao-harbor.yaml`, `Jenkinsfile.gitea_openbao_harbor`, `Jenkinsfile.gitlab_openbao_harbor` | Pipelines that read credentials from OpenBao, build the image and push it to the registries |
 
 ## Using this folder
@@ -25,6 +25,8 @@ the pipeline files you want to run, because some files only work with a specific
 - **GitLab CI** only reads `.gitlab-ci.yml`. Rename the file you want (for example `.gitlab-ci.yml.simple`) to `.gitlab-ci.yml`.
 - **Gitea Actions** runs **every** file in `.gitea/workflows/` on each push. With both workflows in the folder, both run. Delete the one you don't want to test.
 - **Jenkins** uses the "Script Path" of the job, so any `Jenkinsfile.*` name works. The `REPO_URL` in each Jenkinsfile needs to match the repository name and owner on your git servers.
+
+## Endpoints
 
 | Endpoint | Response |
 |---|---|
@@ -84,7 +86,7 @@ The `Dockerfile` creates an unprivileged user (`app`, uid 10001) and runs the se
 
 ## CI pipelines
 
-Two kinds of pipelines, for each CI tool. In every case, copy (or point the job to) the file you want to use: GitLab CI expects `.gitlab-ci.yml`, Gitea Actions reads every file in `.gitea/workflows/`, and Jenkins uses the script path set in the job.
+Two kinds of pipelines. The simple one exists for GitLab CI and Gitea Actions (Jenkins uses the template of the article). In every case, copy (or point the job to) the file you want to use: GitLab CI expects `.gitlab-ci.yml`, Gitea Actions reads every file in `.gitea/workflows/`, and Jenkins uses the script path set in the job.
 
 ### Simple: run `hostname` in a container
 
@@ -92,11 +94,10 @@ Runs `hostname` inside an `ubuntu` container as user 1000.
 
 | CI tool | File |
 |---|---|
-| Jenkins | `Jenkinsfile.simple` (declarative pipeline with a Kubernetes agent) |
 | GitLab CI | `.gitlab-ci.yml.simple` |
 | Gitea Actions | `.gitea/workflows/ci-simple.yaml` |
 
-Jenkins' `retries 2` is the `retry: 2` of the GitLab job. Gitea Actions has no job retry. The GitLab output is the pod name (Kubernetes executor), and the Gitea output is the container id (Docker-in-Docker).
+Gitea Actions has no job retry (the GitLab job has `retry: 2`). The GitLab output is the pod name (Kubernetes executor), and the Gitea output is the container id (Docker-in-Docker).
 
 ### OpenBao + registries: build the image and push it
 
@@ -115,7 +116,7 @@ What they have in common:
 - **Push:** `crane` pushes the tar. It runs against port `80` of each registry (`registry.gitlab.internal:80`, `gitea.internal:80`, `harbor.internal:80`) because the registries are plain HTTP. `crane` tries HTTPS first and Traefik answers on 443 with its default certificate, so without the explicit port it refuses the `http` token realm.
 - **Secrets:** nothing is stored in the repository. The values come from OpenBao and are never printed (only lengths).
 - **`*.internal` names:** job containers and agent pods don't resolve them, so each pipeline points them to a k3s node (`192.168.1.100`).
-- **`crane` binary:** the Jenkins pipelines and the Gitea workflow copy it out of its image (`gcr.io/go-containerregistry/crane:debug`, binary at `/ko-app/crane`), because `github.com` was not reachable from those jobs. The `push-to-harbor` job of `.gitlab-ci.yml.openbao_harbor` still downloads it from GitHub, so it needs internet access from the job pod (or the same copy trick).
+- **`crane` binary:** the Jenkins pipelines and the Gitea workflow copy it out of its image (`gcr.io/go-containerregistry/crane:debug`, binary at `/ko-app/crane`) instead of downloading it. The `push-to-harbor` job of `.gitlab-ci.yml.openbao_harbor` is the exception: it downloads the binary from GitHub with `curl`, so that job needs internet access from the runner pod.
 
 What each one needs:
 
@@ -139,15 +140,6 @@ OpenBao secrets read by the pipelines (the paths are case sensitive, in the KV v
 Each CI tool logs in with its own AppRole (`jenkins-role`, `gitlab-ci-role` and `gitea-ci-role` in the article) with a read-only policy.
 
 Gitea packages belong to the user or organization, not to the repository, so they show up in the owner's packages page. They are only listed in the repository after linking them by hand (package Settings > Link to repository).
-
-### Jenkins connectivity test
-
-`Jenkinsfile.connectivity` doesn't build anything. It clones the repository from Gitea and from GitLab, lists
-the repositories of the Harbor project and reads the key names of an OpenBao secret (never the values), so it
-is a quick way to confirm that the agent pods can reach everything before running the larger pipelines. Unlike
-the other Jenkinsfiles it doesn't use the Vault plugin: it needs the Jenkins credentials `gitea-token`,
-`gitlab-token`, `harbor-robot` and `openbao-approle` (type "Username with password"), as listed at the top of the file.
-Adjust the `GITLAB_REPO` owner and `OPENBAO_SECRET` in the file before using it.
 
 ### Jenkins: triggering on push
 

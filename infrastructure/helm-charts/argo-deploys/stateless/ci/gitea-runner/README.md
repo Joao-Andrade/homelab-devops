@@ -57,8 +57,8 @@ jobs:
 ## Manually deployed
 
 If Gitea Runner was deployed manually, to clean up:
+
 ```bash
-# If it was installed manually
 helm uninstall gitea-runner --kubeconfig ~/.kube/homelab_cluster01 --namespace gitea-runner --wait
 
 # Check what is left (the runner data is on a PVC) and remove the namespace
@@ -68,7 +68,7 @@ kubectl --kubeconfig ~/.kube/homelab_cluster01 delete namespace gitea-runner
 
 ## Deployed with ArgoCD
 
-If it was deployed via ArgoCD, remove the folder from the repository and wait for ArgoCD to sync before the commands above. Then delete the runner on Gitea (Site Administration -> Actions -> Runners).
+If it was deployed via ArgoCD, remove the folder from the repository and wait for ArgoCD to sync. Then delete the runner on Gitea (Site Administration -> Actions -> Runners).
 
 Also confirm on the cluster that everything was removed:
 
