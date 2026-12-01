@@ -1,12 +1,10 @@
-# Values for the gitea-runner chart. Everything is nested under "actions:"
-# because the official chart (called "actions") is a dependency of this
-# wrapper chart.
+# Values for the gitea-runner chart. 
 #
 # IMPORTANT: no tokens are stored in this file or in git. The runner
 # registration token is read from the Secret "gitea-runner-token", which is
 # created by hand BEFORE this chart is deployed (check the README).
 #
-# Gitea itself needs Actions enabled.
+# Gitea itself needs Actions enabled, so check it's Helm Chart values file.
 
 actions:
   enabled: true

@@ -20,7 +20,6 @@ username: admin
 password: <password>
 ```
 
-
 ### Create a kubernetes secret
 
 The other option is to manually create a kubernetes secret, for example `jenkins-admin` with the user and password:
@@ -69,7 +68,7 @@ The setup is kept in [`values.yaml`](./values.yaml) (Configuration as Code), so 
 2. **Kubernetes agents.** The `kubernetes` cloud is created by the chart. The controller has no executors, so each build runs in an agent pod that is removed afterwards. `agent.containerCap` limits it to 2 agent pods at once, and `garbageCollection` removes agent pods that were left behind.
 3. **Plugins.** Only `hashicorp-vault-plugin` is added to the chart defaults, to read secrets from OpenBao in the pipelines. The added plugins are not pinned: after the first start, pin them to the installed versions (Manage Jenkins > Plugins).
 4. **Credentials and jobs.** These are created manually on the UI (OpenBao AppRole credential, git credentials, pipeline jobs and webhooks pointing to `http://jenkins.internal/`). See the article [9 - CI tools: Jenkins vs git runners](../../../../../../docs/9-CI_tools_jenkins_vs_git_runners.md).
-5. **Data.** The Jenkins home is on a persistent volume (`8Gi`) that is not backed up. Jobs should be `Jenkinsfile`s in git, so only the build history is lost if the volume is.
+5. **Data.** The Jenkins home is on a persistent volume (`8Gi`) that is not backed up, so if the `Jenkinsfile` is on git, only the build history is lost if the volume is.
 
 # Using it
 
