@@ -95,7 +95,7 @@ gitlab:
 
   # CI runner bundled with the GitLab chart
   gitlab-runner:
-    install: true
+    install: false
 
     # The runner pod can't resolve gitlab.internal (it only exists on the reverse
     # proxy and in the /etc/hosts of my computer), which is the address the chart
@@ -137,7 +137,7 @@ gitlab:
 
   # Container registry
   registry:
-    enabled: true
+    enabled: false
 
   # ---------------------------------------------------------------------------
   # Mandatory data services.

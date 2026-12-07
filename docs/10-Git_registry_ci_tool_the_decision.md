@@ -94,19 +94,58 @@ On this section I will describe for each category, what I will choose and why.
 
 One of the questions I had during this process was, for my homelab, if it would make sense to have everything under one tool, for example Gitlab with Gitlab registry and gitlab runner, or if it makes more sense to have each tool do it's specific job, for example Gitea with Harbor and Jenkins. This means that I could either manage and configure everything on one git server or I had to manage multiple tools, which meant to probably manage three different configurations, like management all the users and tokens on different places instead of one. Of course on a real company the decision may be way more complex than this and maybe they have some kind of SSO (single sign on), so that may not even be a factor.
 
-Personally, I don't mind either way but if Gitlab was not consuming too many memory, I would probably choose Gitlab with it's registry and runner and I liked a lot the experience I had with it.
+Personally, I don't mind either way but if Gitlab was not consuming too many memory, I would probably choose Gitlab with it's registry and runner because I liked a lot the experience I had with it.
 
 ## Git server
 
+Regarding the git servers, the options are Gitea and Gitlab. I feel both serve my needs, although I liked more the experience I had with Gitlab UI. But, there is a problem I cannot ignore, which the resource consumption. Gitlab consumes way too much memory (almost 5GB) compared to Gitea (130MB) and for my homelab with limited resources, that is a lot. Would the difference be smaller, I would choose Gitlab, but because of that reason, I will go with Gitea for my homelab.
+
 ## Registry
 
+For the registry, the options are Harbor, Gitea registry and Gitlab registry. Both git registries are tied to their respective git server, so if I choose Gitea, I cannot use Gitlab registry. Personally I didn't like the experience of using Gitea registry, as I found that registering each package to the respective repository is a a manual process, as each package is attached to the user and not to the repository, which if fine and I understand their perspective, but for my use case, I would prefer the images or packages to be attached directly to the respective repository. So the decision would fall under Gitlab's registry or Harbor. But because I choose Gitea as the git Server, that leaves only one choice, which is Harbor.
+
+Choosing Harbor comes with some trade offs. This means I will need to manage the registry separately from the git server, which is fine because if Gitea or Harbor becomes unavailable, it should not affect the other one. It also consumes more resources, but it is not as significant as the git servers difference. On the other side, Harbor is a mature project, it is widely used and it will be a good learning opportunity for me.
+
 ## CI tool
+
+For the CI tool, the options are Gitea Actions, Gitlab Runner and Jenkins. For the same reason as with the registry, I will not use Gitlab Runner as I will not use Gitlab on my homelab. So the choice is between Gitea Actions and Jenkins. I liked both, and I feel both serve my needs. 
+
+I liked a lot Gitea Actions because it allows me to have different workflows for different purposes on one repository. Jenkins is also very good and it is easy to organize the workflows, so it doesn't get confusing if I have multiple repositories with multiple pipelines. One thing Gitea Actions has that is not as good on Jenkins is that on Gitea it shows each step of the workflow separately and I can see the logs of just what I want, where with Jenkins it is all just one long log. But I know this is easily fixed with a plugin, so it is not an issue. It was not a easy choice like for the registry, but because I want to learn different tools, I will go with Jenkins for my homelab.
 
 # The choosen stack
 
 ![Choice CICD diagram](images/10-decision-2.png)
 
 # Cleaning up
+
+Because the decision about which tools I will use on my homelab, I need to cleanup the ones I won't use.
+
+To cleanup Gitlab Runner, Gitlab Registry and Gitlab, it is only necessary to follow the steps I mentioned on my previous article about the Git servers, [Cleaning Gitlab](./5-git_gitlab_vs_gitea.md#cleaning-gitlab). It is not necessary to cleanup Gitlab Registry and Gitlab Runner, because they are a part of the Gitlab Helm chart, so if I do the steps for Gitlab, it also cleans all of them, but if someone else is reading this and want to use Gitlab with it's registry or runner or both, there to clean only one of them, just follow the steps from of my previous articles, [Cleaning Gitlab Runner](./9-CI_tools_jenkins_vs_git_runners.md#cleaning-gitlab-runner) and [Cleaning Gitlab Registry](./8-registry_harbor_vs_git_registries.md#cleaning-gitlab-registry).
+
+To cleanup Gitea Runner, I followed the steps I mentioned on a previous article about the CI tools, [Cleaning Gitea Runner](./9-CI_tools_jenkins_vs_git_runners.md#cleaning-gitea-actions-runners).
+
+To cleanup Gitea registry, I needed to add a parameter to Gitea Helm Chart values, which is located on my [homelab repository](https://github.com/Joao-Andrade/homelab-devops/blob/v10/infrastructure/helm-charts/source-control/gitea/values.yaml):
+
+```yaml
+gitea:
+  gitea:
+    config:
+      packages:
+        ENABLED: false
+```
+
+Then from the `management node`, with the repository cloned:
+
+```bash
+cd infrastructure/helm-charts/source-control/gitea
+kubectl --kubeconfig ~/.kube/homelab_cluster01 scale deployment/gitea --replicas=0 -n gitea
+helm upgrade gitea . --kubeconfig ~/.kube/homelab_cluster01 --namespace gitea
+kubectl --kubeconfig ~/.kube/homelab_cluster01 scale deployment/gitea --replicas=1 -n gitea
+```
+
+After cleaning both Gitea registry and Gitea runner, it is possible to see that on the admin configuration page on Gitea does not show any option regarding registry or runner.
+
+![Gitea admin configuration page](images/10-decision-3.png)
 
 # Conclusion
 
