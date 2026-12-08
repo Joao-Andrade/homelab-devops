@@ -1,0 +1,60 @@
+<mxfile host="Electron">
+  <diagram name="Página-1" id="0YkpuIl6u5yKVDXOW1bf">
+    <mxGraphModel dx="846" dy="566" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="lvsPWS0dIqqW5Qw8TFhj-46" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=light-dark(#666666,#949494);" value="" vertex="1">
+          <mxGeometry height="200" width="490" x="530" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="ZSV3bSKaBwZt_505BSuO-3" edge="1" parent="1" source="lvsPWS0dIqqW5Qw8TFhj-43" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="ZSV3bSKaBwZt_505BSuO-1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="590" y="240" />
+              <mxPoint x="590" y="240" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="lvsPWS0dIqqW5Qw8TFhj-43" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#b0e3e6;strokeColor=#0e8088;" value="Me" vertex="1">
+          <mxGeometry height="60" width="30" x="390" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="lvsPWS0dIqqW5Qw8TFhj-47" parent="1" style="text;whiteSpace=wrap;html=1;labelBorderColor=none;fontColor=default;" value="&lt;span style=&quot;font-family: Helvetica; font-size: 12px; font-style: normal; font-variant-ligatures: normal; font-variant-caps: normal; font-weight: 400; letter-spacing: normal; orphans: 2; text-align: center; text-indent: 0px; text-transform: none; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; white-space: normal; text-decoration-thickness: initial; text-decoration-style: initial; text-decoration-color: initial; float: none; display: inline !important;&quot;&gt;Commit code&lt;/span&gt;" vertex="1">
+          <mxGeometry height="25" width="80" x="440" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="ZSV3bSKaBwZt_505BSuO-9" edge="1" parent="1" source="ZSV3bSKaBwZt_505BSuO-1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="ZSV3bSKaBwZt_505BSuO-4">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="720" y="240" />
+              <mxPoint x="720" y="240" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ZSV3bSKaBwZt_505BSuO-1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=light-dark(#4043AD,#9CAD34);" value="Gitea&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));&quot;&gt;&amp;nbsp;repository&lt;/span&gt;&lt;div&gt;&lt;div&gt;&lt;div&gt;main branch&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="60" width="120" x="560" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="ZSV3bSKaBwZt_505BSuO-29" edge="1" parent="1" source="ZSV3bSKaBwZt_505BSuO-4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=1;entryDx=0;entryDy=0;dashed=1;dashPattern=8 8;" target="ZSV3bSKaBwZt_505BSuO-27">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="780" y="190" />
+              <mxPoint x="780" y="190" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ZSV3bSKaBwZt_505BSuO-37" edge="1" parent="1" source="ZSV3bSKaBwZt_505BSuO-4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="ZSV3bSKaBwZt_505BSuO-14">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ZSV3bSKaBwZt_505BSuO-4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=light-dark(#8C8C8C,#7EA6E0);" value="Jenkins&lt;div&gt;One pipeline for&lt;/div&gt;&lt;div&gt;each Git&lt;/div&gt;" vertex="1">
+          <mxGeometry height="60" width="140" x="710" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="ZSV3bSKaBwZt_505BSuO-14" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#a0522d;fontColor=#ffffff;strokeColor=light-dark(#6D1F00,#FFFFFF);" value="&lt;span style=&quot;color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));&quot;&gt;Harbor registry&lt;/span&gt;" vertex="1">
+          <mxGeometry height="60" width="120" x="880" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="ZSV3bSKaBwZt_505BSuO-27" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#60a917;fontColor=#ffffff;strokeColor=light-dark(#2D7600,#FFFFFF);" value="&lt;span style=&quot;color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));&quot;&gt;OpenBao&lt;/span&gt;&lt;div&gt;&lt;span style=&quot;color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));&quot;&gt;Credentials&lt;/span&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="60" width="140" x="710" y="110" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

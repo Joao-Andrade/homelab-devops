@@ -8,6 +8,18 @@ To better visualize the point I am at, from a CI/CD perspective, here is a diagr
 
 ![CICD diagram](./images/10-decision-1.png)
 
+As it can be seen from the above image:
+ - Git server:
+   - I can commit to two repositories, Gitea and Gitlab.
+ - Starting a pipeline:
+   - All pipelines fetch credentials from OpenBao.
+   - When a push is made to Gitlab, there is a Gitlab pipeline that is run on a Gitlab Runner and there is a webhook that triggers the Jenkins Pipeline.
+   - When a Push is made to Gitea, a Gitea pipeline is triggered on a Gitea Runner and there is also a webhook that starts the Jenkins pipeline.
+ - Pushing image to registry:
+   - After the image is built on Gitlab Runner, it is pushed to Gitlab Registry and Harbor.
+   - After the image is built by Gitea Runner, it is pushed to Gitea registry and Harbor.
+   - After the image is built on Jenkins, it is pushed to Harbor and Gitlab Registry or Gitea registry, depending on the pipeline.
+
 ## Decision process
 
 I could decide based on the resource consumption, but that is not ideal, as I need to take into account that I want to learn and use multiple tools, if I want to have everything on the same tool or if I should have a tool for each funcionality. This means I need to find a good balance between resource comsumption and what I want to learn from my homelab.
@@ -114,6 +126,12 @@ I liked a lot Gitea Actions because it allows me to have different workflows for
 
 # The choosen stack
 
+After deciding, for each category, what I will use for my homelab, the choices for the CICD so far are the following:
+
+- Git server: Gitea
+- CICD tool: Jenkins
+- Registry: Harbor
+
 ![Choice CICD diagram](images/10-decision-2.png)
 
 # Cleaning up
@@ -143,7 +161,7 @@ helm upgrade gitea . --kubeconfig ~/.kube/homelab_cluster01 --namespace gitea
 kubectl --kubeconfig ~/.kube/homelab_cluster01 scale deployment/gitea --replicas=1 -n gitea
 ```
 
-After cleaning both Gitea registry and Gitea runner, it is possible to see that on the admin configuration page on Gitea does not show any option regarding registry or runner.
+After cleaning both Gitea registry and Gitea runner, it is possible to see that on the User Settings configuration page on Gitea does not show any option regarding registry or runner.
 
 ![Gitea admin configuration page](images/10-decision-3.png)
 
