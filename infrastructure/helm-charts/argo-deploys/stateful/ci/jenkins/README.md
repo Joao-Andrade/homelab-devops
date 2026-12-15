@@ -66,7 +66,7 @@ The setup is kept in [`values.yaml`](./values.yaml) (Configuration as Code), so 
 
 1. **Security.** The chart's defaults already disable anonymous access and sign-up. Nothing to do.
 2. **Kubernetes agents.** The `kubernetes` cloud is created by the chart. The controller has no executors, so each build runs in an agent pod that is removed afterwards. `agent.containerCap` limits it to 2 agent pods at once, and `garbageCollection` removes agent pods that were left behind.
-3. **Plugins.** Only `hashicorp-vault-plugin` is added to the chart defaults, to read secrets from OpenBao in the pipelines. The added plugins are not pinned: after the first start, pin them to the installed versions (Manage Jenkins > Plugins).
+3. **Plugins.** `hashicorp-vault-plugin` and `pipeline-graph-view` are added to the chart defaults, to read secrets from OpenBao in the pipelines and visualize each step of the pipeline separately.
 4. **Credentials and jobs.** These are created manually on the UI (OpenBao AppRole credential, git credentials, pipeline jobs and webhooks pointing to `http://jenkins.internal/`). See the article [9 - CI tools: Jenkins vs git runners](../../../../../../docs/9-CI_tools_jenkins_vs_git_runners.md).
 5. **Data.** The Jenkins home is on a persistent volume (`8Gi`) that is not backed up, so if the `Jenkinsfile` is on git, only the build history is lost if the volume is.
 

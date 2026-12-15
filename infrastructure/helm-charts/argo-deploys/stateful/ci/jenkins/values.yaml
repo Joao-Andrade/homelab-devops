@@ -11,6 +11,7 @@ jenkins:
 
     additionalPlugins:
       - hashicorp-vault-plugin
+      - pipeline-graph-view
 
     admin:
       createSecret: true
