@@ -29,7 +29,7 @@ spec:
 
   generators:
     - git:
-        repoURL: http://gitlab-webservice-default.gitlab.svc.cluster.local:8181/root/homelab-devops.git
+        repoURL: http://gitea-http.gitea.svc.cluster.local:3000/gitea/homelab-devops.git
         revision: main
         directories:
           - path: infrastructure/helm-charts/argo-deploys/stateful/*/*
@@ -43,7 +43,7 @@ spec:
     spec:
       project: default
       source:
-        repoURL: http://gitlab-webservice-default.gitlab.svc.cluster.local:8181/root/homelab-devops.git
+        repoURL: http://gitea-http.gitea.svc.cluster.local:3000/gitea/homelab-devops.git
         targetRevision: main
         path: '{{path}}'
       destination:

@@ -136,7 +136,22 @@ After deciding, for each category, what I will use for my homelab, the choices f
 
 # Cleaning up
 
-Because of the decision about which tools I will use on my homelab, I need to clean up the ones I won't use.
+Because of the decision about which tools I will use on my homelab, I need to clean up the ones I won't use. But there is an action I need to take care before cleaning the old tools, which is how ArgoCD currenctly deploys the applications.
+
+## ArgoCD use just one git server
+
+As I decided on a previous article [6 - Deploy ArgoCD](./6-Deploy_argocd.md#configure-argocd-application-sets), I set ArgoCD to use two application sets, one for each Git server. Now I need to use only Gitea. To do that, I made sure the stateful folder `infrastructure/helm-charts/argo-deploys/stateful` is also on the Gitea repository, and then I just need to update the ArgoCD application set regarding the stateful applications. Check the [homelab repository](https://github.com/Joao-Andrade/homelab-devops/tree/v6/infrastructure/argo-configs) for the new version of the stateful application set.
+
+Then, from the `management-node`, with the repository cloned, I can just do the following commands:
+
+```bash
+cd infrastructure/argo-configs
+kubectl apply -f applicationset-stateful.yaml -n argocd --kubeconfig ~/.kube/homelab_cluster01
+```
+
+ArgoCD will apply the change and then I accessed ArgoCD, Jenkins, Harbor and OpenBao and confirmed everything is working properly.
+
+## Clean up CI tools
 
 To clean up Gitlab Runner, Gitlab Registry and Gitlab, it is only necessary to follow the steps I mentioned on my previous article about the Git servers, [Cleaning Gitlab](./5-Git_gitlab_vs_gitea.md#cleaning-gitlab). It is not necessary to clean up Gitlab Registry and Gitlab Runner, because they are a part of the Gitlab Helm chart, so if I do the steps for Gitlab, it also cleans all of them, but if someone else is reading this and wants to use Gitlab with its registry or runner or both, to clean only one of them just follow the steps from my previous articles, [Cleaning Gitlab Runner](./9-CI_tools_jenkins_vs_git_runners.md#cleaning-gitlab-runner) and [Cleaning Gitlab Registry](./8-Registry_harbor_vs_git_registries.md#cleaning-gitlab-registry).
 
@@ -164,6 +179,23 @@ kubectl --kubeconfig ~/.kube/homelab_cluster01 scale deployment/gitea --replicas
 After cleaning both Gitea registry and Gitea runner, it is possible to see that the User Settings configuration page on Gitea does not show any option regarding registry or runner.
 
 ![Gitea User Settings configuration page](images/10-decision-3.png)
+
+# Adding a Jenkins plugin
+
+One of the complaints I have with the Jenkins I deployed, is that it doesn't show each step of the pipeline separately, but as one long log. To fix this I will add a plugin to Jenkins. There are a lot of options, for example [Pipeline Stage View](https://plugins.jenkins.io/pipeline-stage-view/) or the deprecated [Open Blue Ocean](https://plugins.jenkins.io/blueocean/). I will choose the [Pipeline Graph Viewer](https://plugins.jenkins.io/pipeline-graph-view/) becuase I liked the interface more.
+
+To install it, since Jenkins is deployed through ArgoCD, I just need update the Jenkins Helm chart values on Gitea repository to include the plugin. Check my previous article about deploying Jenkins [9 - CI tools: Jenkins vs Git runners](./9-CI_tools_jenkins_vs_git_runners.md#deploying-jenkins-on-the-kubernetes-cluster) The values file is located on my [homelab repository](https://github.com/Joao-Andrade/homelab-devops/blob/v10/infrastructure/helm-charts/argo-deploys/stateful/ci/jenkins/values.yaml):
+
+```yaml
+jenkins:
+  controller:
+    installPlugins:
+      - "pipeline-graph-view"
+```
+
+After updating the values file, ArgoCD will apply the change and I accessed Jenkins and confirmed the plugin is installed.
+
+![Jenkins plugin installed](images/10-decision-4.png)
 
 # Conclusion
 
