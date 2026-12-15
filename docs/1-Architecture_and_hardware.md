@@ -119,10 +119,10 @@ I used Proxmox. The main reasons are it is free and open-source, it is widely re
 ### Code quality and security scans (To scan for issues or vulnerabilities on the code):
  - Sonarqube
    - Scans the code for bugs, code smells and technical debt.
+ - Gitleaks
+   - Scans the repository, including the git history, for secrets and keys.
  - Trivy
-   - Scans images for vulnerabilities.
- - Semgrep
-   - Scans for security vulnerabilities.
+   - Scans dependencies on the repositories and the container images for vulnerabilities.
 
 ### CD (Continuous deployment, to deploy new versions of the applications):
  - ArgoCD
@@ -161,7 +161,7 @@ Here's the full list of articles of this series:
  - [8 - Registry: Harbor vs git registries](./8-Registry_harbor_vs_git_registries.md)
  - [9 - CI tools: Jenkins vs git runners](./9-CI_tools_jenkins_vs_git_runners.md)
  - [10 - Git server, registry and CI tool: the decision](./10-Git_registry_ci_tool_the_decision.md)
- - [11 - Code quality: Sonar, Trivy, Semgrep](./11-Code_quality_sonar_trivy_semgrep.md)
+ - [11 - Code quality: Sonar, Trivy, Gitleaks](./11-Code_quality_sonar_trivy_gitleaks.md)
  - [12 - CI/CD](./12-CICD.md)
  - [13 - Observability: Grafana, Prometheus, Loki, Jaeger, SigNoz](./13-Observability_grafana_prometheus_loki_jaeger_sigmoz.md)
  - [14 - Conclusions](./14-Conclusions.md)
