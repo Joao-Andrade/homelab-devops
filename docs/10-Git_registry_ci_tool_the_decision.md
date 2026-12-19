@@ -193,7 +193,7 @@ jenkins:
       - "pipeline-graph-view"
 ```
 
-After updating the values file, ArgoCD will apply the change and I accessed Jenkins and confirmed the plugin is installed.
+After updating the values file, ArgoCD will apply the change and I accessed Jenkins, confirmed the plugin is installed and triggered a pipeline.
 
 ![Jenkins plugin installed](images/10-decision-4.png)
 
