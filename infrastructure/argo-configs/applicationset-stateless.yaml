@@ -1,7 +1,7 @@
 # ApplicationSet so every chart under argo-deploys/<category>/<chart-name>/ as its own
 # ArgoCD Application.
 #
-# This applicaitonset needs to be applied manually:
+# This ApplicationSet needs to be applied manually:
 #
 #   kubectl apply -f applicationset-stateless.yaml -n argocd --kubeconfig ~/.kube/homelab_cluster01
 #
@@ -13,8 +13,8 @@
 # preserveResourcesOnDeletion so removing the folder fully tears down
 # whatever it deployed, which is the point for throwaway/easily-rebuilt apps.
 #
-# Pointed at Gitea (stateful is pointed at GitLab instead) - deliberately
-# testing both git servers, one per ApplicationSet.
+# Pointed at Gitea, the git server chosen in article 10 (before that, stateful
+# was pointed at GitLab and stateless at Gitea, to test both).
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:

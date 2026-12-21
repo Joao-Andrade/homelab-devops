@@ -107,7 +107,7 @@ Each pipeline reads credentials from OpenBao (AppRole), builds the image from th
 |---|---|---|
 | GitLab CI | `.gitlab-ci.yml.openbao_harbor` | GitLab registry, Harbor |
 | Gitea Actions | `.gitea/workflows/ci-openbao-harbor.yaml` | Gitea registry, Harbor |
-| Jenkins (Gitea repo) | `Jenkinsfile.gitea_openbao_harbor` | Gitea registry, Harbor |
+| Jenkins (Gitea repo) | `Jenkinsfile.gitea_openbao_harbor` | Harbor |
 | Jenkins (GitLab repo) | `Jenkinsfile.gitlab_openbao_harbor` | GitLab registry, Harbor |
 
 What they have in common:

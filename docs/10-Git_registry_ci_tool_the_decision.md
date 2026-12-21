@@ -136,11 +136,11 @@ After deciding, for each category, what I will use for my homelab, the choices f
 
 # Cleaning up
 
-Because of the decision about which tools I will use on my homelab, I need to clean up the ones I won't use. But there is an action I need to take care before cleaning the old tools, which is how ArgoCD currenctly deploys the applications.
+Because of the decision about which tools I will use on my homelab, I need to clean up the ones I won't use. But there is an action I need to take care of before cleaning the old tools, which is how ArgoCD currently deploys the applications.
 
-## ArgoCD use just one git server
+## ArgoCD uses just one git server
 
-As I decided on a previous article [6 - Deploy ArgoCD](./6-Deploy_argocd.md#configure-argocd-application-sets), I set ArgoCD to use two application sets, one for each Git server. Now I need to use only Gitea. To do that, I made sure the stateful folder `infrastructure/helm-charts/argo-deploys/stateful` is also on the Gitea repository, and then I just need to update the ArgoCD application set regarding the stateful applications. Check the [homelab repository](https://github.com/Joao-Andrade/homelab-devops/tree/v6/infrastructure/argo-configs) for the new version of the stateful application set.
+As I decided on a previous article [6 - Deploy ArgoCD](./6-Deploy_argocd.md#configure-argocd-application-sets), I set ArgoCD to use two application sets, one for each Git server. Now I need to use only Gitea. To do that, I made sure the stateful folder `infrastructure/helm-charts/argo-deploys/stateful` is also on the Gitea repository, and then I just need to update the ArgoCD application set regarding the stateful applications. Check the [homelab repository](https://github.com/Joao-Andrade/homelab-devops/tree/v10/infrastructure/argo-configs) for the new version of the stateful application set.
 
 Then, from the `management-node`, with the repository cloned, I can just do the following commands:
 
@@ -151,7 +151,7 @@ kubectl apply -f applicationset-stateful.yaml -n argocd --kubeconfig ~/.kube/hom
 
 ArgoCD will apply the change and then I accessed ArgoCD, Jenkins, Harbor and OpenBao and confirmed everything is working properly.
 
-## Clean up CI tools
+## Clean up the unused tools
 
 To clean up Gitlab Runner, Gitlab Registry and Gitlab, it is only necessary to follow the steps I mentioned on my previous article about the Git servers, [Cleaning Gitlab](./5-Git_gitlab_vs_gitea.md#cleaning-gitlab). It is not necessary to clean up Gitlab Registry and Gitlab Runner, because they are a part of the Gitlab Helm chart, so if I do the steps for Gitlab, it also cleans all of them, but if someone else is reading this and wants to use Gitlab with its registry or runner or both, to clean only one of them just follow the steps from my previous articles, [Cleaning Gitlab Runner](./9-CI_tools_jenkins_vs_git_runners.md#cleaning-gitlab-runner) and [Cleaning Gitlab Registry](./8-Registry_harbor_vs_git_registries.md#cleaning-gitlab-registry).
 
@@ -182,14 +182,15 @@ After cleaning both Gitea registry and Gitea runner, it is possible to see that 
 
 # Adding a Jenkins plugin
 
-One of the complaints I have with the Jenkins I deployed, is that it doesn't show each step of the pipeline separately, but as one long log. To fix this I will add a plugin to Jenkins. There are a lot of options, for example [Pipeline Stage View](https://plugins.jenkins.io/pipeline-stage-view/) or the deprecated [Open Blue Ocean](https://plugins.jenkins.io/blueocean/). I will choose the [Pipeline Graph Viewer](https://plugins.jenkins.io/pipeline-graph-view/) becuase I liked the interface more.
+One of the complaints I have with the Jenkins I deployed, is that it doesn't show each step of the pipeline separately, but as one long log. To fix this I will add a plugin to Jenkins. There are a lot of options, for example [Pipeline Stage View](https://plugins.jenkins.io/pipeline-stage-view/) or [Open Blue Ocean](https://plugins.jenkins.io/blueocean/), which is no longer actively developed. I will choose the [Pipeline Graph View](https://plugins.jenkins.io/pipeline-graph-view/) because I liked the interface more.
 
-To install it, since Jenkins is deployed through ArgoCD, I just need update the Jenkins Helm chart values on Gitea repository to include the plugin. Check my previous article about deploying Jenkins [9 - CI tools: Jenkins vs Git runners](./9-CI_tools_jenkins_vs_git_runners.md#deploying-jenkins-on-the-kubernetes-cluster) The values file is located on my [homelab repository](https://github.com/Joao-Andrade/homelab-devops/blob/v10/infrastructure/helm-charts/argo-deploys/stateful/ci/jenkins/values.yaml):
+To install it, since Jenkins is deployed through ArgoCD, I just need to update the Jenkins Helm chart values on Gitea repository to include the plugin. Check my previous article about deploying Jenkins [9 - CI tools: Jenkins vs Git runners](./9-CI_tools_jenkins_vs_git_runners.md#deploying-jenkins-on-the-kubernetes-cluster). The values file is located on my [homelab repository](https://github.com/Joao-Andrade/homelab-devops/blob/v10/infrastructure/helm-charts/argo-deploys/stateful/ci/jenkins/values.yaml):
 
 ```yaml
 jenkins:
   controller:
-    installPlugins:
+    additionalPlugins:
+      ...
       - "pipeline-graph-view"
 ```
 
@@ -217,7 +218,7 @@ Of course this is my personal choice based on my needs and resources, and anyone
 
 # Next steps
 
-Now that I decided on which git server, registry server and CI tool to use, I can continue to implement more tools for my homelab CICD pipeline. Next I will try to implement some code quality reviews and security scans to CICD. Check the next article [11 - Code quality: Sonar, Trivy, Semgrep](./11-Code_quality_sonar_trivy_semgrep.md).
+Now that I decided on which git server, registry server and CI tool to use, I can continue to implement more tools for my homelab CICD pipeline. Next I will try to implement some code quality reviews and security scans to CICD. Check the next article [11 - Code quality: Sonar, Trivy, Gitleaks](./11-Code_quality_sonar_trivy_gitleaks.md).
 
 # Articles
 
@@ -233,7 +234,7 @@ Here's the full list of articles of this series:
  - [8 - Registry: Harbor vs git registries](./8-Registry_harbor_vs_git_registries.md)
  - [9 - CI tools: Jenkins vs git runners](./9-CI_tools_jenkins_vs_git_runners.md)
  - [10 - Git server, registry and CI tool: the decision](./10-Git_registry_ci_tool_the_decision.md)
- - [11 - Code quality: Sonar, Trivy, Semgrep](./11-Code_quality_sonar_trivy_semgrep.md)
+ - [11 - Code quality: Sonar, Trivy, Gitleaks](./11-Code_quality_sonar_trivy_gitleaks.md)
  - [12 - CI/CD](./12-CICD.md)
  - [13 - Observability: Grafana, Prometheus, Loki, Jaeger, SigNoz](./13-Observability_grafana_prometheus_loki_jaeger_sigmoz.md)
  - [14 - Conclusions](./14-Conclusions.md)

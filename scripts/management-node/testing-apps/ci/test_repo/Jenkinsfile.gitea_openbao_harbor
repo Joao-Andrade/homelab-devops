@@ -157,26 +157,6 @@ spec:
             }
         }
 
-        stage('Push to Gitea') {
-            steps {
-                script {
-                    def configuration = vaultConfiguration()
-                    def secrets = [
-                        [path: 'homelab-secrets/Gitea/jenkins-token', engineVersion: 2, secretValues: [
-                            [envVar: 'GITEA_TOKEN', vaultKey: 'token']]]
-                    ]
-                    withVault([configuration: configuration, vaultSecrets: secrets]) {
-                        sh '''
-                            IMAGE="$GITEA_REGISTRY/$GITEA_OWNER/$GITEA_IMAGE_NAME:$GIT_TAG"
-                            /crane-bin/crane auth login "$GITEA_REGISTRY" --insecure -u "$GITEA_OWNER" -p "$GITEA_TOKEN"
-                            /crane-bin/crane push --insecure "$WORKSPACE/$TAR_NAME" "$IMAGE"
-                            echo "Pushed $IMAGE"
-                        '''
-                    }
-                }
-            }
-        }
-
         stage('Push to Harbor') {
             steps {
                 script {
