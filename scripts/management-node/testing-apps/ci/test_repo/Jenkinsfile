@@ -1,9 +1,10 @@
 // Step 1: read the registry credentials from OpenBao with the Vault plugin.
 //         Prints only the token/password lengths (the plugin masks secret values in the log).
-// Step 2: clone the repository from GitLab with the token from OpenBao. The webhook only
+// Step 2: clone the repository from Gitea with the token from OpenBao. The webhook only
 //         starts the build, so the pipeline fetches the code itself (default branch).
-// Step 3: build the image with Kaniko from the cloned code. Saved as a tar, not pushed.
-// Step 4: push the tar with crane to GitLab's registry and to Harbor.
+// Step 3: scan the cloned repository (including the git history) for secrets with Gitleaks.
+// Step 4: build the image with Kaniko from the cloned code. Saved as a tar, not pushed.
+// Step 5: push the tar with crane to Gitea's registry and to Harbor.
 //
 // Jenkins credential needed (Manage Jenkins > Credentials), type "Vault App Role Credential":
 //   openbao-approle  role_id + secret_id of the AppRole
@@ -28,8 +29,7 @@ spec:
   hostAliases:
   - ip: 192.168.1.100
     hostnames:
-    - gitlab.internal
-    - registry.gitlab.internal
+    - gitea.internal
     - harbor.internal
   volumes:
   - name: crane-bin
@@ -46,6 +46,12 @@ spec:
   containers:
   - name: kaniko
     image: gcr.io/kaniko-project/executor:debug
+    command:
+    - sleep
+    args:
+    - "9999999"
+  - name: gitleaks
+    image: zricethezav/gitleaks:v8.30.1
     command:
     - sleep
     args:
@@ -70,7 +76,7 @@ spec:
     }
 
     environment {
-        REPO_URL = 'http://gitlab.internal/root/pipeline_example.git'
+        REPO_URL = 'http://gitea.internal/gitea/pipeline_example.git'
         // In-cluster address of OpenBao (used by the Vault plugin)
         OPENBAO_URL = 'http://openbao.openbao.svc.cluster.local:8200'
 
@@ -79,14 +85,10 @@ spec:
         TAR_NAME         = 'app-from-jenkins.tar'
 
         // Image names pushed (without registry, project/owner or tag)
-        GITLAB_IMAGE_NAME = 'pipeline-example-from-jenkins'
-        HARBOR_IMAGE_NAME = 'gitlab-pipeline-example-from-jenkins'
+        HARBOR_IMAGE_NAME = 'pipeline-example-from-jenkins'
 
         // Registries. Port 80 is explicit so crane falls back to plain HTTP
         // (it tries HTTPS first, and Traefik answers with its default certificate).
-        GITLAB_REGISTRY = 'registry.gitlab.internal:80'
-        GITLAB_PATH     = 'root/pipeline_example'
-        GITLAB_USER     = 'root'
         HARBOR_REGISTRY = 'harbor.internal:80'
         HARBOR_PROJECT  = 'homelab-registry'
     }
@@ -102,8 +104,8 @@ spec:
                         [path: 'homelab-secrets/Harbor/jenkins-robot', engineVersion: 2, secretValues: [
                             [envVar: 'HARBOR_USER',     vaultKey: 'user'],
                             [envVar: 'HARBOR_PASSWORD', vaultKey: 'password']]],
-                        [path: 'homelab-secrets/Gitlab/jenkins-token', engineVersion: 2, secretValues: [
-                            [envVar: 'GITLAB_TOKEN', vaultKey: 'token']]]
+                        [path: 'homelab-secrets/Gitea/jenkins-token', engineVersion: 2, secretValues: [
+                            [envVar: 'GITEA_TOKEN', vaultKey: 'token']]]
                     ]
 
                     withVault([configuration: configuration, vaultSecrets: secrets]) {
@@ -112,7 +114,7 @@ spec:
                         sh '''
                             echo "Harbor user length: ${#HARBOR_USER}"
                             echo "Harbor password length: ${#HARBOR_PASSWORD}"
-                            echo "GitLab token length: ${#GITLAB_TOKEN}"
+                            echo "Gitea token length: ${#GITEA_TOKEN}"
                         '''
                     }
                 }
@@ -124,12 +126,12 @@ spec:
                 script {
                     def configuration = vaultConfiguration()
                     def secrets = [
-                        [path: 'homelab-secrets/Gitlab/jenkins-token', engineVersion: 2, secretValues: [
-                            [envVar: 'GITLAB_TOKEN', vaultKey: 'token']]]
+                        [path: 'homelab-secrets/Gitea/jenkins-token', engineVersion: 2, secretValues: [
+                            [envVar: 'GITEA_TOKEN', vaultKey: 'token']]]
                     ]
                     withVault([configuration: configuration, vaultSecrets: secrets]) {
                         sh '''
-                            AUTH=$(printf '%s:%s' "oauth2" "$GITLAB_TOKEN" | base64 -w0)
+                            AUTH=$(printf '%s:%s' "gitea" "$GITEA_TOKEN" | base64 -w0)
                             rm -rf src
                             git -c http.extraHeader="Authorization: Basic $AUTH" clone "$REPO_URL" src
                             git config --global --add safe.directory "$WORKSPACE/src"
@@ -137,6 +139,19 @@ spec:
                     }
                     // Short commit id, used as the image tag
                     env.GIT_TAG = sh(script: 'git -C src rev-parse --short=7 HEAD', returnStdout: true).trim()
+                }
+            }
+        }
+
+        stage('Scan for secrets (Gitleaks)') {
+            steps {
+                container('gitleaks') {
+                    // Scans the files and the git history of src/. --redact hides the
+                    // secret values in the log. A finding fails the build (exit code 1).
+                    sh '''
+                        git config --global --add safe.directory "$WORKSPACE/src"
+                        gitleaks git --redact --verbose "$WORKSPACE/src"
+                    '''
                 }
             }
         }
@@ -155,26 +170,6 @@ spec:
                           --tar-path "$WORKSPACE/$TAR_NAME"
                         ls -lh "$WORKSPACE/$TAR_NAME"
                     '''
-                }
-            }
-        }
-
-        stage('Push to GitLab') {
-            steps {
-                script {
-                    def configuration = vaultConfiguration()
-                    def secrets = [
-                        [path: 'homelab-secrets/Gitlab/jenkins-token', engineVersion: 2, secretValues: [
-                            [envVar: 'GITLAB_TOKEN', vaultKey: 'token']]]
-                    ]
-                    withVault([configuration: configuration, vaultSecrets: secrets]) {
-                        sh '''
-                            IMAGE="$GITLAB_REGISTRY/$GITLAB_PATH/$GITLAB_IMAGE_NAME:$GIT_TAG"
-                            /crane-bin/crane auth login "$GITLAB_REGISTRY" --insecure -u "$GITLAB_USER" -p "$GITLAB_TOKEN"
-                            /crane-bin/crane push --insecure "$WORKSPACE/$TAR_NAME" "$IMAGE"
-                            echo "Pushed $IMAGE"
-                        '''
-                    }
                 }
             }
         }

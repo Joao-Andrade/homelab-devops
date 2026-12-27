@@ -6,14 +6,71 @@ Now that I finally choose a git server, a registry and a CI tool, I can move to 
 
 Scanning regularly the code for bugs or other issues helps to identify potential problems before releasing, so I can fix or mitigate them before creating the image and pushing it to the cluster. Scanning for known vulnerabilities is also very important, because I may use an image from a public registry as a base for my images, that may be compromised and have a serious vulnerability that hackers may exploit, and so I can update the images on my cluster to ensure I have images that, at the time of the scan, should be safer that the previous versions.
 
- - Sonarqube
+ - Gitleaks
+  - It scans the repositories for secrets exposed
+- Sonarqube
   - Is a code quality scanner which can identify bugs and code smells in the code
  - Trivy
   - It is a vulnerability scanner for images built and the dependencies that the code on a repository use
- - Gitleaks
-  - It scans the repositories for secrets exposed
-
+ 
 # Deploying the scanners
+
+## Gitleaks
+
+Gitleaks does not need a server, as it can be a CLI command from the CI tool. To use Gitelaks from Jenkins, I changed the [Jenkinsfile example file I have on my homelab repository](https://github.com/Joao-Andrade/homelab-devops/blob/v11/scripts/management-node/testing-apps/ci/test_repo/Jenkinsfile) to include a pod that runs gitleaks against the repository code and then add a step to do that.
+
+```yaml
+pipeline {
+    agent {
+        kubernetes {
+            yaml '''
+            ....
+            spec:
+              ....
+              containers:
+                - name: gitleaks
+                  image: zricethezav/gitleaks:v8.30.1
+                  command:
+                    - sleep
+                  args:
+                    - "9999999"
+            '''
+        }
+    }
+    ....
+    stage('Scan for secrets (Gitleaks)') {
+      steps {
+        container('gitleaks') {
+          // Scans the files and the git history of src/. --redact hides the
+          // secret values in the log. A finding fails the build (exit code 1).
+          sh '''
+            git config --global --add safe.directory "$WORKSPACE/src"
+            gitleaks git --redact --verbose "$WORKSPACE/src"
+          '''
+        }
+      }
+    }
+}
+```
+
+When the pipeline runs, it will detect any secrets exposed on the repository.
+
+For example I added a variable to the [python example file of my homelab repository](https://github.com/Joao-Andrade/homelab-devops/blob/v11/scripts/management-node/testing-apps/ci/test_repo/app.py) 
+secret_app_key="withRandomValues" and the pipeline detects it.
+
+![Gitleaks detection](./images/11-vulnerabilities-1.png)
+
+## Trivy
+
+Trivy can be installed as an standalone pod on the cluster, but because it is already included with Harbor, I decided to use it with Harbor, so when an image is pushed to Harbor, it will be scanned for vulnerabilities.
+
+To enable Trivy on Harbor, on Harbor UI, I needed to go to the configuration page of the Harbor projecr and enable the scanner for evey push to project of the registry.
+
+![Trivy configuration](./images/11-vulnerabilities-2.png)
+
+Then when I build an image I want to push it to Harbor, so it can be scanned.
+
+![Trivy scan](./images/11-vulnerabilities-3.png)
 
 ## Sonarqube
 
