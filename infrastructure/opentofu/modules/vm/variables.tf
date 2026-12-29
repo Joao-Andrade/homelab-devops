@@ -56,6 +56,12 @@ variable "sockets" {
   default     = 1
 }
 
+variable "cpu_type" {
+  description = "CPU type of the VM."
+  type        = string
+  default     = "host"
+}
+
 variable "memory" {
   description = "RAM memory in MB"
   type        = number
