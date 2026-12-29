@@ -1,0 +1,82 @@
+# Values for the sonarqube chart.
+# The values for sonarqube are nested under "sonarqube:".
+# The values for postgres are on "postgres:".
+#
+# IMPORTANT: no passwords are stored in this file or in git. Two Secrets are
+# created by hand BEFORE this chart is deployed (check the README):
+#   sonarqube-db          key "password"  (password of the database user)
+#   sonarqube-monitoring  key "passcode"  (passcode for the health probes)
+
+postgres:
+  image: postgres:17-alpine
+  database: sonarqube
+  username: sonarqube
+  existingSecret: sonarqube-db
+  existingSecretKey: password
+  storageSize: 2Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+sonarqube:
+  # Community Build (free). Only analyzes the main branch.
+  community:
+    enabled: true
+
+  # External database (the PostgreSQL above)
+  jdbcOverwrite:
+    enabled: true
+    jdbcUrl: "jdbc:postgresql://sonarqube-postgres:5432/sonarqube"
+    jdbcUsername: "sonarqube"
+    jdbcSecretName: "sonarqube-db"
+    jdbcSecretPasswordKey: "password"
+
+  monitoringPasscodeSecretName: "sonarqube-monitoring"
+  monitoringPasscodeSecretKey: "passcode"
+
+  # Served by the Traefik ingress. No TLS for now.
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hosts:
+      - name: sonarqube.internal
+        path: /
+
+  persistence:
+    enabled: true
+    size: 5Gi
+
+  # SonarQube does not run on the control plane node
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: node-role.kubernetes.io/control-plane
+                operator: DoesNotExist
+
+  # The chart default is 4096M requested and 10240M as limit, too much for this
+  # cluster. The sum of the JVM heaps below (1.5 GB) should be about 80% of the
+  # container memory or less, so the limit leaves room for the rest of the process.
+  # If the pod is OOMKilled or does not start, increase these values.
+  sonarProperties:
+    sonar.web.javaOpts: "-Xmx512m -Xms128m"
+    sonar.ce.javaOpts: "-Xmx512m -Xms128m"
+    sonar.search.javaOpts: "-Xmx512m -Xms512m"
+  resources:
+    requests:
+      cpu: 300m
+      memory: 5120Mi
+    limits:
+      cpu: 1500m
+      memory: 5120Mi
+
+  # Sets vm.max_map_count on the worker where the pod runs (needed by the embedded
+  # Elasticsearch). Runs a privileged init container. If the node already has it
+  # set (524288), this can be disabled.
+  initSysctl:
+    enabled: true

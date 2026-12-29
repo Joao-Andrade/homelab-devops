@@ -1,0 +1,13 @@
+apiVersion: v2
+name: sonarqube
+description: >-
+  I used the official SonarQube helm chart as a base (Community Build) and added a
+  small PostgreSQL, because the official chart no longer bundles one. Runs only on
+  the worker nodes.
+type: application
+version: 0.1.0
+appVersion: "26.12.0.136340" # Actual SonarQube Community Build version
+dependencies:
+  - name: sonarqube
+    version: "2026.6.1001" # Official helm version
+    repository: "https://SonarSource.github.io/helm-chart-sonarqube"

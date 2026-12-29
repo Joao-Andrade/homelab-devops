@@ -3,8 +3,9 @@
 // Step 2: clone the repository from Gitea with the token from OpenBao. The webhook only
 //         starts the build, so the pipeline fetches the code itself (default branch).
 // Step 3: scan the cloned repository (including the git history) for secrets with Gitleaks.
-// Step 4: build the image with Kaniko from the cloned code. Saved as a tar, not pushed.
-// Step 5: push the tar with crane to Gitea's registry and to Harbor.
+// Step 4: analyze the code with SonarQube (sonar-scanner). The build fails if the quality gate fails.
+// Step 5: build the image with Kaniko from the cloned code. Saved as a tar, not pushed.
+// Step 6: push the tar with crane to Harbor.
 //
 // Jenkins credential needed (Manage Jenkins > Credentials), type "Vault App Role Credential":
 //   openbao-approle  role_id + secret_id of the AppRole
@@ -56,6 +57,12 @@ spec:
     - sleep
     args:
     - "9999999"
+  - name: sonar-scanner
+    image: sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0
+    command:
+    - sleep
+    args:
+    - "9999999"
   - name: tools
     image: alpine/k8s:1.33.10
     command:
@@ -79,6 +86,10 @@ spec:
         REPO_URL = 'http://gitea.internal/gitea/pipeline_example.git'
         // In-cluster address of OpenBao (used by the Vault plugin)
         OPENBAO_URL = 'http://openbao.openbao.svc.cluster.local:8200'
+
+        // SonarQube host and project
+        SONAR_HOST_URL    = 'http://sonarqube-sonarqube.sonarqube.svc.cluster.local:9000'
+        SONAR_PROJECT_KEY = 'pipeline-example'
 
         // Image built by Kaniko (kept as a tar in the workspace, for the next steps)
         BUILD_IMAGE_NAME = 'app-from-jenkins'
@@ -152,6 +163,34 @@ spec:
                         git config --global --add safe.directory "$WORKSPACE/src"
                         gitleaks git --redact --verbose "$WORKSPACE/src"
                     '''
+                }
+            }
+        }
+
+        stage('SonarQube analysis') {
+            steps {
+                script {
+                    def configuration = vaultConfiguration()
+                    // The token must have permission to create projects (first analysis)
+                    def secrets = [
+                        [path: 'homelab-secrets/Sonarqube/Jenkins-token', engineVersion: 2, secretValues: [
+                            [envVar: 'SONAR_TOKEN', vaultKey: 'token']]]
+                    ]
+                    withVault([configuration: configuration, vaultSecrets: secrets]) {
+                        container('sonar-scanner') {
+                            // The scanner reads SONAR_TOKEN and SONAR_HOST_URL from the
+                            // environment. qualitygate.wait makes it wait for the quality
+                            // gate and fail the build if it fails (no webhook needed).
+                            sh '''
+                                cd "$WORKSPACE/src"
+                                sonar-scanner \
+                                  -Dsonar.projectKey="$SONAR_PROJECT_KEY" \
+                                  -Dsonar.sources=. \
+                                  -Dsonar.working.directory=/tmp/.scannerwork \
+                                  -Dsonar.qualitygate.wait=true
+                            '''
+                        }
+                    }
                 }
             }
         }
