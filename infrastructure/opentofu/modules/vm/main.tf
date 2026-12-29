@@ -25,6 +25,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
   cpu {
     cores   = var.cores
     sockets = var.sockets
+    type    = var.cpu_type
   }
 
   memory {
