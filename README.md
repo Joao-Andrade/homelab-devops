@@ -15,7 +15,7 @@ Follow-along write-ups for each stage of the build live in [`docs/`](./docs):
  - [8 - Registry: Harbor vs git registries](./docs/8-Registry_harbor_vs_git_registries.md) (WIP)
  - [9 - CI tools: Jenkins vs git runners](./docs/9-CI_tools_jenkins_vs_git_runners.md) (WIP)
  - [10 - Git server, registry and CI tool: the decision](./docs/10-Git_registry_ci_tool_the_decision.md) (WIP)
- - [11 - Code quality: Sonar, Trivy, Semgrep](./docs/11-Code_quality_sonar_trivy_semgrep.md) (WIP)
+ - [11 - Code quality: Sonar, Trivy, Gitleaks](./docs/11-Code_quality_sonar_trivy_gitleaks.md) (WIP)
  - [12 - CI/CD](./docs/12-CICD.md) (WIP)
  - [13 - Observability: Grafana, Prometheus, Loki, Jaeger, SigNoz](./docs/13-Observability_grafana_prometheus_loki_jaeger_sigmoz.md) (WIP)
  - [14 - Conclusions](./docs/14-Conclusions.md) (WIP)

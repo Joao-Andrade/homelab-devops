@@ -12,9 +12,7 @@
 # redeployed from scratch (no PVCs, no data you can't just regenerate). No
 # preserveResourcesOnDeletion so removing the folder fully tears down
 # whatever it deployed, which is the point for throwaway/easily-rebuilt apps.
-#
-# Pointed at Gitea (stateful is pointed at GitLab instead) - deliberately
-# testing both git servers, one per ApplicationSet.
+
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
