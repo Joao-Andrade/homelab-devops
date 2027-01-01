@@ -189,7 +189,8 @@ To install it, since Jenkins is deployed through ArgoCD, I just need to update t
 ```yaml
 jenkins:
   controller:
-    installPlugins:
+    additionalPlugins:
+      ...
       - "pipeline-graph-view"
 ```
 

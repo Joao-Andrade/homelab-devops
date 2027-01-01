@@ -1,7 +1,7 @@
 # ApplicationSet so every chart under argo-deploys/<category>/<chart-name>/ as its own
 # ArgoCD Application.
 #
-# This applicaitonset needs to be applied manually:
+# This ApplicationSet needs to be applied manually:
 #
 #   kubectl apply -f applicationset-stateless.yaml -n argocd --kubeconfig ~/.kube/homelab_cluster01
 #
@@ -12,7 +12,6 @@
 # redeployed from scratch (no PVCs, no data you can't just regenerate). No
 # preserveResourcesOnDeletion so removing the folder fully tears down
 # whatever it deployed, which is the point for throwaway/easily-rebuilt apps.
-
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:

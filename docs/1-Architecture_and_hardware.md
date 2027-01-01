@@ -122,7 +122,7 @@ I used Proxmox. The main reasons are it is free and open-source, it is widely re
  - Gitleaks
    - Scans the repository, including the git history, for secrets and keys.
  - Trivy
-   - Scans dependencies on the repositories and the container images for vulnerabilities.
+   - Scans container images for vulnerabilities.
 
 ### CD (Continuous deployment, to deploy new versions of the applications):
  - ArgoCD
